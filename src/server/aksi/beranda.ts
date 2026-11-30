@@ -1,0 +1,37 @@
+/* Ringkasan beranda FINS + angka penanda menu */
+import { q, q1 } from '@/lib/db';
+import { need } from '@/lib/aturan';
+import { saldoRekening } from './kas';
+import { LABEL_STATUS, type Status } from './pengajuan';
+import type { KumpulanAksi } from '../daftar';
+
+const uang = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
+
+export const aksiBeranda: KumpulanAksi = {
+  async beranda() {
+    await need();
+    const st = Object.fromEntries((await q('SELECT status, COUNT(*) n, COALESCE(SUM(total),0) t FROM pengajuan_dana GROUP BY status')).map((x) => [x.status, { n: Number(x.n), total: uang(x.t) }]));
+    const bulan = await q1(`SELECT COALESCE(SUM(IF(arah='keluar', nominal, 0)),0) keluar, COALESCE(SUM(IF(arah='masuk', nominal, 0)),0) masuk,
+      COALESCE(SUM(IF(sumber='pencairan', nominal, 0)),0) cair FROM transaksi_kas WHERE batal=0 AND tanggal >= DATE_FORMAT(CURDATE(),'%Y-%m-01')`);
+    const divisi = await q(`SELECT divisi, COUNT(*) n, COALESCE(SUM(cair_nominal),0) cair FROM pengajuan_dana WHERE cair_tanggal >= DATE_FORMAT(CURDATE(),'%Y-01-01') AND divisi<>''
+      GROUP BY divisi ORDER BY cair DESC LIMIT 10`);
+    const terbaru = await q("SELECT id, nomor, pengaju_nama, divisi, nama_kebutuhan, total, status, diterima_at FROM pengajuan_dana ORDER BY id DESC LIMIT 8");
+    const lpjTelat = await q1(`SELECT COUNT(*) n FROM pengajuan_dana WHERE status='lpj' AND cair_tanggal < DATE_SUB(CURDATE(), INTERVAL (SELECT CAST(v AS UNSIGNED) FROM settings WHERE k='lpj_hari') DAY)`);
+    const mutasiBaru = await q1("SELECT COUNT(*) n FROM mutasi_bank WHERE status='baru'");
+    return {
+      status: st, label: LABEL_STATUS,
+      bulanIni: { keluar: uang(bulan?.keluar), masuk: uang(bulan?.masuk), cair: uang(bulan?.cair) },
+      rekening: (await saldoRekening()).filter((r) => r.aktif).map((r) => ({ id: r.id, nama: r.nama, jenis: r.jenis, nomor: r.nomor, saldo: uang(r.saldo), saldoBank: r.saldo_bank == null ? null : uang(r.saldo_bank), mutasiBaru: Number(r.mutasi_baru) })),
+      divisi: divisi.map((d) => ({ divisi: d.divisi, n: Number(d.n), cair: uang(d.cair) })),
+      terbaru: terbaru.map((p) => ({ id: p.id, nomor: p.nomor, pengaju: p.pengaju_nama, divisi: p.divisi, kebutuhan: p.nama_kebutuhan, total: uang(p.total), status: p.status as Status, statusLabel: LABEL_STATUS[p.status as Status], waktu: p.diterima_at })),
+      lpjTelat: Number(lpjTelat?.n ?? 0), mutasiBaru: Number(mutasiBaru?.n ?? 0),
+    };
+  },
+  /* angka di menu samping */
+  async penanda() {
+    await need();
+    const r = await q1(`SELECT SUM(status IN ('verifikasi','direktur','pencairan','lpj_review')) pd FROM pengajuan_dana`);
+    const m = await q1("SELECT COUNT(*) n FROM mutasi_bank WHERE status='baru'");
+    return { pengajuan: Number(r?.pd ?? 0), mutasi: Number(m?.n ?? 0) };
+  },
+};

@@ -1,0 +1,30 @@
+{
+  "name": "posi-fins",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FINS — Finance Information System Yayasan Pendidikan POSI (Next.js + MySQL), terhubung dengan HRIS",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "migrate": "node scripts/migrate.mjs",
+    "superadmin": "node scripts/superadmin.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "iron-session": "^8.0.4",
+    "lucide-react": "^0.544.0",
+    "mysql2": "^3.14.1",
+    "next": "^15.5.28",
+    "react": "^19.1.10",
+    "react-dom": "^19.1.10",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.9",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "^5.8.3"
+  }
+}
