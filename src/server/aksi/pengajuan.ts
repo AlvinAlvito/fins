@@ -1,6 +1,7 @@
 /* Pengajuan Dana di FINS.
-   Alur: (HRIS: karyawan isi → atasan setuju) → verifikasi Finance → [persetujuan Direktur bila total > batas]
-         → pencairan (+ bukti transfer, transaksi kas keluar) → LPJ dari karyawan (HRIS) → tinjau LPJ → selesai.
+   Alur: (HRIS: karyawan isi, langsung ke Finance) → verifikasi Finance → [persetujuan Direktur bila total > batas]
+         → pencairan: Finance wajib unggah bukti transfer → selesai (bukti tampil di HRIS)
+         → [opsional: LPJ dari karyawan (HRIS) → tinjau LPJ → selesai].
    Setiap perubahan status menaikkan `versi` dan dikabarkan ke HRIS lewat kotak keluar integrasi. */
 import { exec, q, q1, sisipkan, transaksi, type Baris } from '@/lib/db';
 import { gagal, i, s } from '@/lib/http';
@@ -138,22 +139,33 @@ export async function batalDariHris(d: Record<string, any>) {
 
 /* ======================= aksi pengguna FINS ======================= */
 export const aksiPengajuan: KumpulanAksi = {
+  /* daftar: filter status / divisi / tanggal (per hari atau per bulan) / pencarian, 30 baris per halaman */
   async pd_daftar(m) {
     await need();
+    const PER = 30;
     const w: string[] = [], p: unknown[] = [];
     const st = s(m, 'status');
     if (st === 'aktif') w.push("p.status NOT IN ('selesai','ditolak','batal')");
     else if ((STATUS as readonly string[]).includes(st)) { w.push('p.status=?'); p.push(st); }
     if (s(m, 'divisi')) { w.push('p.divisi=?'); p.push(s(m, 'divisi')); }
-    const bulan = s(m, 'bulan');
-    if (/^\d{4}-\d{2}$/.test(bulan)) { w.push("DATE_FORMAT(p.diterima_at,'%Y-%m')=?"); p.push(bulan); }
-    const cari = s(m, 'cari');
-    if (cari) { const k = '%' + cari.replace(/[\\%_]/g, '\\$&') + '%'; w.push('(p.nomor LIKE ? OR p.pengaju_nama LIKE ? OR p.nama_kebutuhan LIKE ? OR p.keterangan LIKE ?)'); p.push(k, k, k, k); }
+    const tanggal = s(m, 'tanggal'), bulan = s(m, 'bulan');
+    // rentang (bukan fungsi pada kolom) agar indeks tanggal tetap terpakai
+    if (POLA_TGL.test(tanggal)) { w.push('p.diterima_at >= ? AND p.diterima_at < DATE_ADD(?, INTERVAL 1 DAY)'); p.push(tanggal, tanggal); }
+    else if (/^\d{4}-\d{2}$/.test(bulan)) { w.push('p.diterima_at >= ? AND p.diterima_at < DATE_ADD(?, INTERVAL 1 MONTH)'); p.push(bulan + '-01', bulan + '-01'); }
+    const cari = s(m, 'cari').slice(0, 100);
+    if (cari) { const k = '%' + cari.replace(/[\\%_]/g, '\\$&') + '%'; w.push('(p.nomor LIKE ? OR p.pengaju_nama LIKE ? OR p.pengaju_nik LIKE ? OR p.nama_kebutuhan LIKE ? OR p.keterangan LIKE ? OR p.divisi LIKE ?)'); p.push(k, k, k, k, k, k); }
+    const where = w.length ? 'WHERE ' + w.join(' AND ') : '';
+    const rangkum = await q1(`SELECT COUNT(*) n, COALESCE(SUM(p.total),0) t FROM pengajuan_dana p ${where}`, p);
+    const jumlah = Number(rangkum?.n ?? 0), totalNominal = uang(rangkum?.t);
+    const halamanAkhir = Math.max(1, Math.ceil(jumlah / PER));
+    const halaman = Math.min(Math.max(1, i(m, 'halaman', 1)), halamanAkhir);
+    // "Menunggu": yang paling butuh tindakan di atas, lalu yang terlama menunggu; status lain: terbaru dulu
+    const urut = st === 'aktif' ? "FIELD(p.status,'verifikasi','direktur','pencairan','lpj_review','revisi','lpj'), p.diterima_at ASC, p.id ASC" : 'p.diterima_at DESC, p.id DESC';
     const l = await q(`SELECT p.*, k.nama kategori_nama FROM pengajuan_dana p LEFT JOIN kategori_biaya k ON k.id=p.kategori_id
-      ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY FIELD(p.status,'lpj_review','verifikasi','direktur','pencairan','revisi','lpj','selesai','ditolak','batal'), p.diterima_at DESC LIMIT 500`, p);
+      ${where} ORDER BY ${urut} LIMIT ${PER} OFFSET ${(halaman - 1) * PER}`, p);
     const hitung = Object.fromEntries((await q('SELECT status, COUNT(*) n, SUM(total) t FROM pengajuan_dana GROUP BY status')).map((x) => [x.status, { n: Number(x.n), total: uang(x.t) }]));
     const divisi = (await q("SELECT DISTINCT divisi FROM pengajuan_dana WHERE divisi<>'' ORDER BY divisi")).map((x) => x.divisi);
-    return { item: l.map(ringkas), hitung, divisi, label: LABEL_STATUS };
+    return { item: l.map(ringkas), jumlah, totalNominal, halaman, halamanAkhir, perHalaman: PER, hitung, divisi, label: LABEL_STATUS };
   },
 
   async pd_detail(m) {
@@ -248,8 +260,9 @@ export const aksiPengajuan: KumpulanAksi = {
     const nominal = uang(m.nominal);
     if (nominal <= 0) gagal('Nominal pencairan harus lebih dari 0');
     if (nominal > Number(p.total) * 1.5) gagal('Nominal pencairan jauh melebihi total pengajuan. Periksa kembali.');
-    const catatan = s(m, 'catatan').slice(0, 1000), perluLpj = m.perluLpj === false || m.perluLpj === 0 ? 0 : 1;
+    const catatan = s(m, 'catatan').slice(0, 1000), perluLpj = m.perluLpj === true || m.perluLpj === 1 ? 1 : 0;
     const bukti = Array.isArray(m.bukti) ? m.bukti as { nama?: string; data: string }[] : [];
+    if (!bukti.length) gagal('Unggah bukti transfer terlebih dahulu');
     await transaksi(async () => {
       for (const b of bukti.slice(0, 5)) {
         const r = await simpanBerkas(dariDataUrl(b.data), 'transfer');
@@ -263,7 +276,7 @@ export const aksiPengajuan: KumpulanAksi = {
     await logAksi(u, 'cairkan', 'pengajuan', p.id, `${p.nomor} Rp${nominal} dari ${rek.nama}`);
     await kabariHris(p.id, true);
     await cocokkanOtomatis(rek.id).catch(() => {});
-    return { pesan: perluLpj ? 'Dana dicairkan. Menunggu LPJ dari pengaju.' : 'Dana dicairkan. Pengajuan selesai.' };
+    return { pesan: perluLpj ? 'Dana dicairkan. Menunggu LPJ dari pengaju.' : 'Bukti transfer tersimpan. Pengajuan selesai.' };
   },
 
   /* tinjau LPJ: terima (opsional catat pengembalian sisa dana) / minta revisi */
