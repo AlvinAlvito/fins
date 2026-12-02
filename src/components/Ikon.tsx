@@ -5,7 +5,7 @@ import {
   IdCard, Image, Inbox, Info, KeyRound, Landmark, Layers, LayoutDashboard, ListChecks, Lock, LogIn, LogOut, Mail, MapPin, Medal, Megaphone,
   Menu, MessageCircle, Monitor, Moon, Network, Palette, PartyPopper, Pencil, Phone, Plane, Plus, Printer, Receipt, Repeat, Rocket, Search, Send, Settings,
   ShieldCheck, SlidersHorizontal, Sparkles, Star, Sun, Timer, Trash2, TrendingUp, Trophy, Undo2, Upload, User, UserCheck, UserPlus, Users,
-  Wallet, X, Maximize, Copy, Target, Video, ClipboardList, type LucideIcon,
+  Wallet, X, Maximize, Copy, Target, Video, ClipboardList, ChartColumn, FileDown, type LucideIcon,
 } from 'lucide-react';
 
 const IKON: Record<string, LucideIcon> = {
@@ -23,7 +23,7 @@ const IKON: Record<string, LucideIcon> = {
   printer: Printer, receipt: Receipt, repeat: Repeat, rocket: Rocket, search: Search, send: Send, settings: Settings, whatsapp: MessageCircle,
   'shield-check': ShieldCheck, 'sliders-horizontal': SlidersHorizontal, sparkles: Sparkles, star: Star, sun: Sun, timer: Timer,
   'trash-2': Trash2, 'trending-up': TrendingUp, trophy: Trophy, 'undo-2': Undo2, upload: Upload, user: User, 'user-check': UserCheck,
-  'user-plus': UserPlus, users: Users, wallet: Wallet, x: X, maximize: Maximize, copy: Copy, target: Target, video: Video, 'clipboard-list': ClipboardList, 'message-circle': MessageCircle,
+  'user-plus': UserPlus, users: Users, wallet: Wallet, x: X, maximize: Maximize, copy: Copy, target: Target, video: Video, 'clipboard-list': ClipboardList, 'message-circle': MessageCircle, 'chart-column': ChartColumn, 'file-down': FileDown,
 };
 
 export function Ikon({ n, className, size }: { n: string; className?: string; size?: number }) {

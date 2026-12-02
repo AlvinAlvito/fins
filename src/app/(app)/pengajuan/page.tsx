@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { bisaKelola, useAplikasi } from '@/components/Aplikasi';
 import { Ikon } from '@/components/Ikon';
+import { AnalisisPengajuan } from '@/components/Analisis';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek, todayStr } from '@/lib/klien/format';
 import { angkaDariTeks, bacaBerkas, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
@@ -55,6 +56,7 @@ export default function Pengajuan() {
   const jml = (k: string) => (k === 'aktif' ? MENUNGGU.reduce((a, s) => a + (d?.hitung[s]?.n ?? 0), 0) : k ? d?.hitung[k]?.n ?? 0 : 0);
   const dari = d && d.jumlah ? (d.halaman - 1) * d.perHalaman + 1 : 0, sampai = d ? Math.min(d.jumlah, d.halaman * d.perHalaman) : 0;
   return (<>
+    <AnalisisPengajuan jenis="dana" />
     <div className="seg fins-tab">{TAB.map(([k, t]) => <button key={k} className={f.status === k ? 'on' : ''} onClick={() => ubah({ status: k })}>{t}{jml(k) > 0 && <span className="fins-n">{jml(k)}</span>}</button>)}</div>
     <div className="card">
       <div className="fins-filter fins-filter-pd">
