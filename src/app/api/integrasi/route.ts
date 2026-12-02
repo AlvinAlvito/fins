@@ -3,6 +3,7 @@ import { Gagal } from '@/lib/http';
 import { jalankanDalamKonteks } from '@/lib/konteks';
 import { verifikasi } from '@/lib/integrasi';
 import { batalDariHris, terimaLpj, terimaPengajuan } from '@/server/aksi/pengajuan';
+import { batalKlaimDariHris, terimaKlaim } from '@/server/aksi/klaim';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,8 @@ const PENANGAN: Record<string, (d: Record<string, any>) => Promise<unknown>> = {
   'pengajuan.kirim': terimaPengajuan,
   'pengajuan.lpj': terimaLpj,
   'pengajuan.batal': batalDariHris,
+  'klaim.kirim': terimaKlaim,
+  'klaim.batal': batalKlaimDariHris,
   'ping': async () => ({ pong: true }),
 };
 

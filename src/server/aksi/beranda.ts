@@ -32,6 +32,7 @@ export const aksiBeranda: KumpulanAksi = {
     await need();
     const r = await q1(`SELECT SUM(status IN ('verifikasi','direktur','pencairan','lpj_review')) pd FROM pengajuan_dana`);
     const m = await q1("SELECT COUNT(*) n FROM mutasi_bank WHERE status='baru'");
-    return { pengajuan: Number(r?.pd ?? 0), mutasi: Number(m?.n ?? 0) };
+    const k = await q1(`SELECT SUM(jenis='refund' AND status IN ('verifikasi','direktur','pencairan')) rf, SUM(jenis='cashback' AND status IN ('verifikasi','direktur','pencairan')) cb FROM klaim`);
+    return { pengajuan: Number(r?.pd ?? 0), mutasi: Number(m?.n ?? 0), refund: Number(k?.rf ?? 0), cashback: Number(k?.cb ?? 0) };
   },
 };

@@ -9,5 +9,7 @@ import { aksiBeranda } from './aksi/beranda';
 import { aksiPengajuan } from './aksi/pengajuan';
 import { aksiKas } from './aksi/kas';
 import { aksiMutasi } from './aksi/mutasi';
+import { aksiKlaim } from './aksi/klaim';
+import { aksiAsisten } from './aksi/asisten';
 
-export const AKSI: KumpulanAksi = { ...aksiAkun, ...aksiBeranda, ...aksiPengajuan, ...aksiKas, ...aksiMutasi };
+export const AKSI: KumpulanAksi = { ...aksiAkun, ...aksiBeranda, ...aksiPengajuan, ...aksiKas, ...aksiMutasi, ...aksiKlaim, ...aksiAsisten };

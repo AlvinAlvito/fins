@@ -31,7 +31,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ aksi: string }
   return tangani(req, aksi, masukan);
 }
 /* GET hanya untuk membuka lampiran di browser */
-const BOLEH_GET = new Set(['pd_lampiran']);
+const BOLEH_GET = new Set(['pd_lampiran', 'kl_lampiran']);
 export async function GET(req: Request, ctx: { params: Promise<{ aksi: string }> }) {
   const { aksi } = await ctx.params;
   if (!BOLEH_GET.has(aksi)) return NextResponse.json({ ok: false, error: 'Gunakan POST' }, { status: 405 });

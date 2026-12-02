@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "bcryptjs": "^3.0.2",
     "iron-session": "^8.0.4",
     "lucide-react": "^0.544.0",

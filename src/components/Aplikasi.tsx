@@ -8,7 +8,7 @@ import { Ikon } from './Ikon';
 
 export type Me = Record<string, any> & { id: number; username: string; nama: string; peran: 'superadmin' | 'finance' | 'direktur' | 'viewer'; peranLabel: string; wajibGanti: boolean };
 export type Settings = Record<string, string>;
-export interface Inbox { pengajuan: number; mutasi: number }
+export interface Inbox { pengajuan: number; mutasi: number; refund: number; cashback: number }
 
 interface NilaiAplikasi {
   me: Me | null; settings: Settings; setMe: (m: Me | null) => void; setSettings: (s: Settings) => void;
@@ -38,7 +38,7 @@ export function PenyediaAplikasi({ awal, children }: { awal: { me: Me | null; se
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(awal.me);
   const [settings, setSettings] = useState<Settings>(awal.settings);
-  const [inbox, setInbox] = useState<Inbox>({ pengajuan: 0, mutasi: 0 });
+  const [inbox, setInbox] = useState<Inbox>({ pengajuan: 0, mutasi: 0, refund: 0, cashback: 0 });
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [sheet, setSheet] = useState<{ isi: ReactNode; besar?: boolean; saatTutup?: () => void } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);

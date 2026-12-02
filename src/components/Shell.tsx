@@ -2,37 +2,63 @@
 /* Kerangka FINS: sidebar, topbar, menu bawah HP. Memakai gaya dasar yang sama dengan HRIS agar terasa satu keluarga. */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, pantauSibuk } from '@/lib/klien/api';
 import { bisaKelola, isSuper, useAplikasi, type Me } from './Aplikasi';
 import { Ikon } from './Ikon';
 import { GantiPassword } from './GantiPassword';
 
-type ItemNav = { k: string; href: string; t: string; ic: string; g: string; s: (m: Me) => boolean; cnt?: 'pengajuan' | 'mutasi' };
+type Penanda = 'pengajuan' | 'mutasi' | 'refund' | 'cashback';
+type ItemNav = { k: string; href: string; t: string; ic: string; g: string; s: (m: Me) => boolean; cnt?: Penanda };
 export const NAV: ItemNav[] = [
   { k: 'beranda', href: '/beranda', t: 'Beranda', ic: 'layout-dashboard', g: 'Utama', s: () => true },
-  { k: 'pd', href: '/pengajuan', t: 'Pengajuan Dana', ic: 'hand-coins', g: 'Utama', s: () => true, cnt: 'pengajuan' },
+  { k: 'ai', href: '/asisten', t: 'AI Asisten', ic: 'sparkles', g: 'Utama', s: () => true },
+  { k: 'pd', href: '/pengajuan', t: 'Pengajuan Dana', ic: 'hand-coins', g: 'Pengajuan', s: () => true, cnt: 'pengajuan' },
+  { k: 'refund', href: '/refund', t: 'Refund', ic: 'undo-2', g: 'Pengajuan', s: () => true, cnt: 'refund' },
+  { k: 'cashback', href: '/cashback', t: 'Cashback', ic: 'banknote', g: 'Pengajuan', s: () => true, cnt: 'cashback' },
   { k: 'kas', href: '/kas', t: 'Kas & Bank', ic: 'wallet', g: 'Keuangan', s: () => true },
   { k: 'mutasi', href: '/mutasi', t: 'Mutasi Bank', ic: 'landmark', g: 'Keuangan', s: () => true, cnt: 'mutasi' },
   { k: 'tagihan', href: '/tagihan', t: 'Tagihan Masuk', ic: 'receipt', g: 'Keuangan', s: () => true },
   { k: 'set', href: '/pengaturan', t: 'Pengaturan', ic: 'settings', g: 'Sistem', s: (m) => isSuper(m) || bisaKelola(m) },
 ];
+/* kata kunci tambahan agar menu mudah dicari dengan istilah sehari-hari */
+const KATA_MENU: Record<string, string> = {
+  beranda: 'ringkasan dashboard', ai: 'asisten tanya chat analisis', pd: 'dana pencairan lpj verifikasi anggaran', refund: 'pengembalian uang peserta pemohon',
+  cashback: 'sekolah guru potongan peserta kompetisi', kas: 'saldo rekening transaksi kas kecil', mutasi: 'bank mandiri rekening koran cocokkan csv',
+  tagihan: 'pembayaran pendaftaran piutang masuk', set: 'setting pengguna kategori batas direktur log',
+};
+const normal = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const aktifUntuk = (path: string) => [...NAV].sort((a, b) => b.href.length - a.href.length).find((n) => path === n.href || path.startsWith(n.href + '/'));
 
 export function Shell({ children }: { children: ReactNode }) {
   const { me, inbox, yakin, setMe, terapkanMode } = useAplikasi();
   const path = usePathname(), router = useRouter();
   const [laci, setLaci] = useState(false), [mini, setMini] = useState(false), [sibuk, setSibuk] = useState(0), [gelap, setGelap] = useState(false);
+  const [cari, setCari] = useState(''), kotakCari = useRef<HTMLInputElement>(null);
+  /* Ctrl+K atau "/" untuk mencari menu */
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const ketik = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !ketik)) {
+        if (!kotakCari.current || kotakCari.current.offsetParent === null) return;
+        e.preventDefault(); kotakCari.current.focus(); kotakCari.current.select();
+      }
+    };
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, []);
   useEffect(() => pantauSibuk(setSibuk), []);
   useEffect(() => { try { setMini(localStorage.getItem('fins.sidebar') === 'mini'); terapkanMode(localStorage.getItem('fins.mode') || 'auto'); } catch { /* */ } setGelap(document.documentElement.getAttribute('data-mode') === 'gelap'); }, [terapkanMode]);
-  useEffect(() => { setLaci(false); window.scrollTo(0, 0); }, [path]);
+  useEffect(() => { setLaci(false); setCari(''); window.scrollTo(0, 0); }, [path]);
   useEffect(() => { document.body.classList.toggle('drawer', laci); }, [laci]);
   useEffect(() => { document.body.classList.toggle('sidebar-mini', mini); }, [mini]);
   if (!me) return null;
   if (me.wajibGanti) return <div className="fins-wajib"><div className="card"><GantiPassword wajib /></div></div>;
 
   const aktif = aktifUntuk(path), vis = NAV.filter((n) => n.s(me));
-  const cnt = (c?: 'pengajuan' | 'mutasi') => (c ? inbox[c] : 0);
+  const cnt = (c?: Penanda) => (c ? inbox[c] ?? 0 : 0);
+  const kata = normal(cari.trim()).split(/\s+/).filter(Boolean);
+  const hasilCari = kata.length ? vis.filter((n) => { const teks = normal(`${n.t} ${n.g} ${KATA_MENU[n.k] ?? ''}`); return kata.every((k) => teks.includes(k)); }) : vis;
   const aturMini = () => { const v = !mini; setMini(v); try { localStorage.setItem('fins.sidebar', v ? 'mini' : ''); } catch { /* */ } };
   const gantiMode = () => { const g = !gelap; terapkanMode(g ? 'gelap' : 'terang'); setGelap(g); };
   const keluar = async () => {
@@ -50,8 +76,18 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="logo"><img src="/logo-posi.png" alt="POSI" /></div>
           <div className="sl">FINS · Finance</div>
         </div>
+        <div className="nav-cari">
+          <Ikon n="search" />
+          <input ref={kotakCari} value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari menu…" aria-label="Cari menu"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') { setCari(''); e.currentTarget.blur(); }
+              if (e.key === 'Enter' && kata.length && hasilCari[0]) { router.push(hasilCari[0].href); setCari(''); e.currentTarget.blur(); }
+            }} />
+          {cari ? <button type="button" onClick={() => { setCari(''); kotakCari.current?.focus(); }} aria-label="Hapus pencarian"><Ikon n="x" /></button> : <kbd>Ctrl K</kbd>}
+        </div>
         <nav id="sideNav">
-          {vis.map((n) => {
+          {kata.length > 0 && !hasilCari.length && <div className="nav-kosong">Menu "{cari}" tidak ditemukan</div>}
+          {hasilCari.map((n) => {
             const kepala = n.g !== grup ? <div className="ngrp">{(grup = n.g)}</div> : null;
             const c = cnt(n.cnt);
             return (<div key={n.k} style={{ display: 'contents' }}>{kepala}

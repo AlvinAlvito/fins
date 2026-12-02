@@ -63,6 +63,7 @@ INSERT IGNORE INTO kategori_biaya (nama, arah, urut) VALUES
   ('IT, software & langganan', 'keluar', 7), ('Hadiah, sertifikat & medali', 'keluar', 8), ('Gaji & honor', 'keluar', 9),
   ('Pajak & administrasi bank', 'keluar', 10), ('Lain-lain', 'keduanya', 99),
   ('Pendaftaran kompetisi', 'masuk', 20), ('Sponsorship & kerja sama', 'masuk', 21), ('Pengembalian dana', 'masuk', 22);
+INSERT IGNORE INTO kategori_biaya (nama, arah, urut) VALUES ('Refund peserta', 'keluar', 11), ('Cashback sekolah', 'keluar', 12);
 
 -- rekening bank & kas
 CREATE TABLE IF NOT EXISTS rekening (
@@ -162,8 +163,9 @@ CREATE TABLE IF NOT EXISTS transaksi_kas (
   nominal       DECIMAL(18,2) NOT NULL,
   keterangan    VARCHAR(500) NOT NULL DEFAULT '',
   kategori_id   INT NULL,
-  sumber        ENUM('manual','pencairan','mutasi','lpj') NOT NULL DEFAULT 'manual',
+  sumber        ENUM('manual','pencairan','mutasi','lpj','klaim') NOT NULL DEFAULT 'manual',
   pengajuan_id  INT NULL,
+  klaim_id      INT NULL,                             -- refund / cashback yang dibayar transaksi ini
   mutasi_id     INT NULL,                             -- mutasi bank yang menjadi bukti transaksi ini
   batal         TINYINT(1) NOT NULL DEFAULT 0,        -- tidak dihapus, dibatalkan
   batal_alasan  VARCHAR(300) NOT NULL DEFAULT '',
@@ -239,4 +241,111 @@ CREATE TABLE IF NOT EXISTS integrasi_outbox (
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_outbox_kunci (kunci),
   INDEX (status, kirim_berikut)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
+-- Pengajuan Refund & Cashback (dari HRIS; konsep sama dengan Pengajuan Dana)
+-- alur: verifikasi Finance → [Direktur bila di atas batas] → transfer / serah tunai + bukti wajib → selesai
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS klaim (
+  id               INT AUTO_INCREMENT PRIMARY KEY,
+  jenis            ENUM('refund','cashback') NOT NULL,
+  nomor            VARCHAR(30) NOT NULL,                 -- RF/2026/12/0001 · CB/2026/12/0001
+  hris_id          INT NOT NULL,
+  pengaju_hris_id  INT NULL,
+  pengaju_nama     VARCHAR(120) NOT NULL DEFAULT '',
+  pengaju_nik      VARCHAR(50)  NOT NULL DEFAULT '',
+  pengaju_jabatan  VARCHAR(120) NOT NULL DEFAULT '',
+  divisi           VARCHAR(120) NOT NULL DEFAULT '',
+  penerima_nama    VARCHAR(160) NOT NULL DEFAULT '',
+  penerima_hp      VARCHAR(30)  NOT NULL DEFAULT '',
+  kompetisi        VARCHAR(160) NOT NULL DEFAULT '',
+  alasan           TEXT,
+  sekolah          VARCHAR(200) NOT NULL DEFAULT '',
+  provinsi         VARCHAR(80)  NOT NULL DEFAULT '',
+  kota             VARCHAR(120) NOT NULL DEFAULT '',
+  jumlah_peserta   INT NULL,
+  potongan         DECIMAL(18,2) NULL,
+  metode           ENUM('transfer','tunai') NOT NULL DEFAULT 'transfer',
+  nominal          DECIMAL(18,2) NOT NULL DEFAULT 0,
+  bank_nama        VARCHAR(60)  NOT NULL DEFAULT '',
+  bank_rekening    VARCHAR(40)  NOT NULL DEFAULT '',
+  bank_atas_nama   VARCHAR(160) NOT NULL DEFAULT '',
+  status           ENUM('verifikasi','revisi','direktur','pencairan','selesai','ditolak','batal') NOT NULL DEFAULT 'verifikasi',
+  versi            INT NOT NULL DEFAULT 1,
+  catatan_terakhir VARCHAR(1000) NOT NULL DEFAULT '',
+  perlu_direktur   TINYINT(1) NOT NULL DEFAULT 0,
+  kategori_id      INT NULL,
+  verifikasi_nama  VARCHAR(120) NOT NULL DEFAULT '',
+  verifikasi_at    DATETIME NULL,
+  direktur_nama    VARCHAR(120) NOT NULL DEFAULT '',
+  direktur_at      DATETIME NULL,
+  rekening_id      INT NULL,
+  cair_nominal     DECIMAL(18,2) NULL,
+  cair_tanggal     DATE NULL,
+  cair_nama        VARCHAR(120) NOT NULL DEFAULT '',
+  selesai_at       DATETIME NULL,
+  diterima_at      DATETIME NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_klaim_hris (hris_id), UNIQUE KEY uq_klaim_nomor (nomor),
+  INDEX (jenis, status), INDEX (jenis, diterima_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS klaim_lampiran (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  klaim_id   INT NOT NULL,
+  jenis      ENUM('acc','bukti','transfer') NOT NULL DEFAULT 'bukti',
+  nama       VARCHAR(200) NOT NULL,
+  path       VARCHAR(255) NOT NULL,
+  mime       VARCHAR(100) NOT NULL DEFAULT '',
+  ukuran     INT NOT NULL DEFAULT 0,
+  sidik      CHAR(40) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (klaim_id, jenis),
+  CONSTRAINT fk_klaim_lampiran FOREIGN KEY (klaim_id) REFERENCES klaim(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS klaim_riwayat (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  klaim_id   INT NOT NULL,
+  aksi       VARCHAR(40) NOT NULL,
+  dari       VARCHAR(20) NOT NULL DEFAULT '',
+  ke         VARCHAR(20) NOT NULL DEFAULT '',
+  catatan    VARCHAR(1000) NOT NULL DEFAULT '',
+  oleh_nama  VARCHAR(160) NOT NULL DEFAULT '',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (klaim_id),
+  CONSTRAINT fk_klaim_riwayat FOREIGN KEY (klaim_id) REFERENCES klaim(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
+-- AI Asisten (percakapan tersimpan, Super Admin dapat memantau semua)
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS ai_percakapan (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  user_id      INT NOT NULL,
+  judul        VARCHAR(150) NOT NULL DEFAULT '',
+  jumlah_pesan INT NOT NULL DEFAULT 0,
+  created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX (user_id, updated_at), INDEX (updated_at),
+  CONSTRAINT fk_ai_percakapan_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ai_pesan (
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  percakapan_id INT NOT NULL,
+  role          ENUM('user','assistant') NOT NULL,
+  isi           MEDIUMTEXT NOT NULL,
+  jejak         TEXT,
+  galat         TINYINT(1) NOT NULL DEFAULT 0,
+  ai            VARCHAR(20) NOT NULL DEFAULT '',
+  model         VARCHAR(60) NOT NULL DEFAULT '',
+  token_masuk   INT NULL,
+  token_keluar  INT NULL,
+  durasi_ms     INT NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX (percakapan_id, id),
+  CONSTRAINT fk_ai_pesan_percakapan FOREIGN KEY (percakapan_id) REFERENCES ai_percakapan(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
