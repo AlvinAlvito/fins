@@ -4,6 +4,7 @@
 .fins-sapa{margin-bottom:12px}
 .fins-stat{grid-template-columns:repeat(5,minmax(0,1fr));margin:0 0 12px}
 .fins-tab{margin-bottom:12px;overflow-x:auto;scrollbar-width:none}.fins-tab button{white-space:nowrap}
+.fins-tab button .ik{width:15px;height:15px;flex:none}
 .fins-n{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;margin-left:6px;border-radius:999px;background:var(--danger);color:#fff;font-size:10.5px;font-weight:800}
 .fins-filter{display:grid;grid-template-columns:minmax(0,2.2fr) repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
 .fins-filter:has(> :nth-child(3):last-child){grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}

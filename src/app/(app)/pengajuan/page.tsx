@@ -12,8 +12,8 @@ type Ringkas = { id: number; nomor: string; pengaju: string; nik: string; divisi
   perluDirektur: boolean; cairNominal: number | null; cairTanggal: string | null; lpjTotal: number | null; diterima: string };
 type Data = { item: Ringkas[]; jumlah: number; totalNominal: number; halaman: number; halamanAkhir: number; perHalaman: number;
   hitung: Record<string, { n: number; total: number }>; divisi: string[]; label: Record<string, string> };
-const TAB: [string, string][] = [['aktif', 'Menunggu'], ['verifikasi', 'Verifikasi'], ['direktur', 'Direktur'], ['pencairan', 'Siap transfer'], ['lpj_review', 'Tinjau LPJ'],
-  ['lpj', 'Menunggu LPJ'], ['revisi', 'Revisi'], ['selesai', 'Selesai'], ['ditolak', 'Ditolak'], ['batal', 'Dibatalkan'], ['', 'Semua']];
+const TAB: [string, string, string][] = [['aktif', 'Menunggu', 'clock'], ['pencairan', 'Siap transfer', 'send'], ['revisi', 'Revisi', 'pencil'],
+  ['ditolak', 'Ditolak', 'circle-x'], ['selesai', 'Selesai', 'circle-check'], ['', 'Semua', 'layers']];
 const MENUNGGU = ['verifikasi', 'direktur', 'pencairan', 'lpj_review', 'revisi', 'lpj'];
 type Filter = { status: string; cari: string; divisi: string; mode: '' | 'hari' | 'bulan'; tanggal: string; bulan: string; halaman: number };
 const AWAL: Filter = { status: 'aktif', cari: '', divisi: '', mode: '', tanggal: '', bulan: '', halaman: 1 };
@@ -57,7 +57,8 @@ export default function Pengajuan() {
   const dari = d && d.jumlah ? (d.halaman - 1) * d.perHalaman + 1 : 0, sampai = d ? Math.min(d.jumlah, d.halaman * d.perHalaman) : 0;
   return (<>
     <AnalisisPengajuan jenis="dana" />
-    <div className="seg fins-tab">{TAB.map(([k, t]) => <button key={k} className={f.status === k ? 'on' : ''} onClick={() => ubah({ status: k })}>{t}{jml(k) > 0 && <span className="fins-n">{jml(k)}</span>}</button>)}</div>
+    <div className="seg fins-tab">{TAB.map(([k, t, ic]) => <button key={k} className={f.status === k ? 'on' : ''} onClick={() => ubah({ status: k })}><Ikon n={ic} />{t}{jml(k) > 0 && <span className="fins-n">{jml(k)}</span>}</button>)}
+      {!TAB.some(([k]) => k === f.status) && <button className="on" onClick={() => ubah({ status: 'aktif' })} title="Kembali ke Menunggu"><Ikon n="filter" />{d?.label[f.status] ?? f.status}<Ikon n="x" /></button>}</div>
     <div className="card">
       <div className="fins-filter fins-filter-pd">
         <div className="fins-cari"><Ikon n="search" /><input placeholder="Cari nomor, nama / NIK pengaju, kebutuhan, divisi…" value={f.cari} onChange={(e) => ubah({ cari: e.target.value })} />
