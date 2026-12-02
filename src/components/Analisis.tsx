@@ -203,7 +203,7 @@ export function AnalisisPengajuan({ jenis }: { jenis: JenisLap }) {
   return (<section className="card lap">
     <div className="lap-kepala">
       <div style={{ minWidth: 0 }}>
-        <h3><Ikon n="chart-column" />Analisis {L?.nama ?? (jenis === 'dana' ? 'Pengajuan Dana' : jenis === 'refund' ? 'Refund' : 'Cashback')}{memuat && <span className="spin" />}</h3>
+        <h3><Ikon n="chart-column" />Analisis {L?.nama ?? (jenis === 'dana' ? 'Pengajuan Dana' : jenis === 'refund' ? 'Pengajuan Refund' : 'Pengajuan Cashback')}{memuat && <span className="spin" />}</h3>
         {!tutup && <div className="tiny muted">{L ? L.periode.label : 'Memuat…'} · berdasarkan tanggal pengajuan masuk</div>}
       </div>
       <div className="lap-alat">

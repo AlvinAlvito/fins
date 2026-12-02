@@ -12,7 +12,7 @@ import { LABEL_KLAIM } from './klaim';
 import type { KumpulanAksi } from '../daftar';
 
 type Jenis = 'dana' | 'refund' | 'cashback';
-const NAMA: Record<Jenis, string> = { dana: 'Pengajuan Dana', refund: 'Refund', cashback: 'Cashback' };
+const NAMA: Record<Jenis, string> = { dana: 'Pengajuan Dana', refund: 'Pengajuan Refund', cashback: 'Pengajuan Cashback' };
 /* status sebelum uang keluar = antrean; ditolak & batal = gugur */
 const ANTREAN = "('verifikasi','revisi','direktur','pencairan')";
 const GUGUR = "('ditolak','batal')";

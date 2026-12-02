@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAplikasi } from './Aplikasi';
 import { Ikon } from './Ikon';
 import { AnalisisPengajuan } from './Analisis';
+import { TombolHapus, TombolZip } from './AksiPengajuan';
+import { isSuper } from './Aplikasi';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek, todayStr } from '@/lib/klien/format';
 import { angkaDariTeks, bacaBerkas, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
 
 type Jenis = 'refund' | 'cashback';
 type Data = Record<string, any>;
-const NAMA: Record<Jenis, string> = { refund: 'Refund', cashback: 'Cashback' };
+const NAMA: Record<Jenis, string> = { refund: 'Pengajuan Refund', cashback: 'Pengajuan Cashback' };
 const TAB: [string, string, string][] = [['aktif', 'Menunggu', 'clock'], ['pencairan', 'Siap transfer', 'send'], ['revisi', 'Revisi', 'pencil'],
   ['ditolak', 'Ditolak', 'circle-x'], ['selesai', 'Selesai', 'circle-check'], ['', 'Semua', 'layers']];
 const MENUNGGU = ['verifikasi', 'direktur', 'pencairan', 'revisi'];
@@ -27,7 +29,7 @@ const labelAksi = (a: string) => ({ masuk: 'Pengajuan masuk', kirim_ulang: 'Diki
   batal: 'Dibatalkan pengaju' } as Record<string, string>)[a] ?? a;
 
 export function HalamanKlaim({ jenis }: { jenis: Jenis }) {
-  const { galat, bukaSheet } = useAplikasi();
+  const { me, galat, bukaSheet } = useAplikasi();
   const [f, setF] = useState<Filter>(AWAL);
   const [d, setD] = useState<Data | null>(null), [memuat, setMemuat] = useState(false);
   const tunda = useRef<ReturnType<typeof setTimeout>>(undefined), urut = useRef(0);
@@ -66,10 +68,11 @@ export function HalamanKlaim({ jenis }: { jenis: Jenis }) {
         {f.mode === 'hari' && <input type="date" value={f.tanggal} max={todayStr()} onChange={(e) => ubah({ tanggal: e.target.value })} />}
         {f.mode === 'bulan' && <input type="month" value={f.bulan} onChange={(e) => ubah({ bulan: e.target.value })} />}
         {adaFilter && <button type="button" className="btn ghost sm auto" onClick={() => setF({ ...AWAL, status: f.status })}><Ikon n="undo-2" />Reset</button>}
+        <TombolZip jenis={jenis} adaTanggal={!!f.mode} filter={{ status: f.status, cari: f.cari.trim(), divisi: f.divisi, kompetisi: f.kompetisi, tanggal: f.mode === 'hari' ? f.tanggal : '', bulan: f.mode === 'bulan' ? f.bulan : '' }} />
       </div>
       {d && <div className="fins-ringkas tiny muted">{d.jumlah ? <>Menampilkan <b>{dari}–{sampai}</b> dari <b>{d.jumlah}</b> pengajuan · total <b>{rupiah(d.totalNominal)}</b></> : null}{memuat && <span className="spin" />}</div>}
       {!d ? <div className="skel" style={{ height: 200, marginTop: 12 }} /> : !d.item.length ? <div className="empty"><Ikon n={jenis === 'refund' ? 'undo-2' : 'banknote'} />{f.status === 'aktif' && !adaFilter ? `Tidak ada ${NAMA[jenis].toLowerCase()} yang menunggu.` : 'Tidak ada pengajuan pada filter ini.'}</div> : (<>
-        <div className="tblwrap"><table><thead><tr><th>Nomor</th><th>{jenis === 'refund' ? 'Pemohon' : 'Sekolah / penerima'}</th><th>Kompetisi</th><th>Pengaju</th><th style={{ textAlign: 'right' }}>Nominal</th><th>Status</th></tr></thead><tbody>
+        <div className="tblwrap"><table><thead><tr><th>Nomor</th><th>{jenis === 'refund' ? 'Pemohon' : 'Sekolah / penerima'}</th><th>Kompetisi</th><th>Pengaju</th><th style={{ textAlign: 'right' }}>Nominal</th><th>Status</th>{isSuper(me) && <th aria-label="Hapus" />}</tr></thead><tbody>
           {d.item.map((p: Data) => (
             <tr key={p.id} className="fins-klik" onClick={() => buka(p.id)}>
               <td><b>{p.nomor}</b><div className="tiny muted">{tglJam(p.diterima)}</div></td>
@@ -78,6 +81,7 @@ export function HalamanKlaim({ jenis }: { jenis: Jenis }) {
               <td>{p.pengaju}<div className="tiny muted">{p.divisi}</div></td>
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><b>{rupiah(p.nominal)}</b></td>
               <td><span className={'badge ' + (WARNA_STATUS[p.status] ?? '')}>{p.statusLabel}</span></td>
+              {isSuper(me) && <td style={{ width: 1 }}><TombolHapus ikonSaja jenis="klaim" id={p.id} nomor={p.nomor} selesai={muat} /></td>}
             </tr>))}
         </tbody></table></div>
         {d.halamanAkhir > 1 && <div className="fins-halaman">
@@ -90,9 +94,9 @@ export function HalamanKlaim({ jenis }: { jenis: Jenis }) {
   </>);
 }
 
-function BilahTutup({ judul }: { judul: string }) {
+function BilahTutup({ judul, kanan }: { judul: string; kanan?: React.ReactNode }) {
   const { tutupSheet } = useAplikasi();
-  return <div className="fins-bar"><b>{judul}</b><button type="button" className="btn ghost sm auto" onClick={tutupSheet} aria-label="Tutup"><Ikon n="x" />Tutup</button></div>;
+  return <div className="fins-bar"><b>{judul}</b><span className="fins-bar-aksi">{kanan}<button type="button" className="btn ghost sm auto" onClick={tutupSheet} aria-label="Tutup"><Ikon n="x" />Tutup</button></span></div>;
 }
 
 function DetailKlaim({ id, segarkan }: { id: number; segarkan: () => void }) {
@@ -108,7 +112,7 @@ function DetailKlaim({ id, segarkan }: { id: number; segarkan: () => void }) {
   const Galeri = ({ l }: { l: Data[] }) => <div className="fins-lamp">{l.map((x) => <a key={x.id} href={x.url} target="_blank" rel="noreferrer">
     {x.mime.startsWith('image/') ? <img src={x.url} alt={x.nama} /> : <span className="ik-berkas"><Ikon n="file-text" /></span>}<span>{x.nama}<small>{ukuranBerkas(x.ukuran)}</small></span></a>)}</div>;
   return (<div className="fins-det">
-    <BilahTutup judul={`${NAMA[jenis]} ${d.nomor}`} />
+    <BilahTutup judul={`${NAMA[jenis]} ${d.nomor}`} kanan={<TombolHapus jenis="klaim" id={d.id} nomor={d.nomor} selesai={() => { segarkan(); tutupSheet(); }} />} />
     <div className="fins-det-kepala">
       <div style={{ minWidth: 0 }}><div className="tiny muted">{d.nomor} · masuk {tglJam(d.diterima)}</div>
         <h3 style={{ margin: '2px 0' }}>{jenis === 'refund' ? d.penerima : d.sekolah || d.penerima}</h3>

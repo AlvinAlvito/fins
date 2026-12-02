@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { bisaKelola, useAplikasi } from '@/components/Aplikasi';
 import { Ikon } from '@/components/Ikon';
 import { AnalisisPengajuan } from '@/components/Analisis';
+import { TombolHapus, TombolZip } from '@/components/AksiPengajuan';
+import { isSuper } from '@/components/Aplikasi';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek, todayStr } from '@/lib/klien/format';
 import { angkaDariTeks, bacaBerkas, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
@@ -26,7 +28,7 @@ const daftarHalaman = (kini: number, akhir: number): (number | '…')[] => {
 };
 
 export default function Pengajuan() {
-  const { galat, bukaSheet } = useAplikasi();
+  const { me, galat, bukaSheet } = useAplikasi();
   const [f, setF] = useState<Filter>(AWAL);
   const [d, setD] = useState<Data | null>(null);
   const [memuat, setMemuat] = useState(false);
@@ -69,10 +71,11 @@ export default function Pengajuan() {
         {f.mode === 'hari' && <input type="date" value={f.tanggal} max={todayStr()} onChange={(e) => ubah({ tanggal: e.target.value })} title="Tanggal masuk" />}
         {f.mode === 'bulan' && <input type="month" value={f.bulan} onChange={(e) => ubah({ bulan: e.target.value })} title="Bulan masuk" />}
         {adaFilter && <button type="button" className="btn ghost sm auto" onClick={() => setF({ ...AWAL, status: f.status })}><Ikon n="undo-2" />Reset</button>}
+        <TombolZip jenis="dana" adaTanggal={!!f.mode} filter={{ status: f.status, cari: f.cari.trim(), divisi: f.divisi, tanggal: f.mode === 'hari' ? f.tanggal : '', bulan: f.mode === 'bulan' ? f.bulan : '' }} />
       </div>
       {d && <div className="fins-ringkas tiny muted">{d.jumlah ? <>Menampilkan <b>{dari}–{sampai}</b> dari <b>{d.jumlah}</b> pengajuan · total <b>{rupiah(d.totalNominal)}</b></> : null}{memuat && <span className="spin" />}</div>}
       {!d ? <div className="skel" style={{ height: 200, marginTop: 12 }} /> : !d.item.length ? <div className="empty"><Ikon n="hand-coins" />{f.status === 'aktif' && !adaFilter ? 'Tidak ada pengajuan yang menunggu. Semua sudah diproses.' : 'Tidak ada pengajuan pada filter ini.'}</div> : (<>
-        <div className="tblwrap"><table><thead><tr><th>Nomor</th><th>Kebutuhan</th><th>Pengaju</th><th style={{ textAlign: 'right' }}>Total</th><th>Status</th></tr></thead><tbody>
+        <div className="tblwrap"><table><thead><tr><th>Nomor</th><th>Kebutuhan</th><th>Pengaju</th><th style={{ textAlign: 'right' }}>Total</th><th>Status</th>{isSuper(me) && <th aria-label="Hapus" />}</tr></thead><tbody>
           {d.item.map((p) => (
             <tr key={p.id} className="fins-klik" onClick={() => buka(p.id)}>
               <td><b>{p.nomor}</b><div className="tiny muted">{tglJam(p.diterima)}</div></td>
@@ -80,6 +83,7 @@ export default function Pengajuan() {
               <td>{p.pengaju}<div className="tiny muted">{p.divisi}</div></td>
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><b>{rupiah(p.total)}</b>{p.cairNominal != null && <div className="tiny muted">cair {rupiah(p.cairNominal)}</div>}</td>
               <td><span className={'badge ' + (WARNA_STATUS[p.status] ?? '')}>{p.statusLabel}</span></td>
+              {isSuper(me) && <td style={{ width: 1 }}><TombolHapus ikonSaja jenis="dana" id={p.id} nomor={p.nomor} selesai={muat} /></td>}
             </tr>))}
         </tbody></table></div>
         {d.halamanAkhir > 1 && <div className="fins-halaman">
@@ -102,9 +106,9 @@ type Detail = Ringkas & { jabatan: string; keterangan: string; rincian: { item: 
   transaksi: { id: number; rekening: string; tanggal: string; arah: string; nominal: number; keterangan: string; mutasiId: number | null }[];
   boleh: { verifikasi: boolean; direktur: boolean; cairkan: boolean; lpj: boolean; kategori: boolean } };
 
-function BilahTutup({ judul }: { judul: string }) {
+function BilahTutup({ judul, kanan }: { judul: string; kanan?: React.ReactNode }) {
   const { tutupSheet } = useAplikasi();
-  return <div className="fins-bar"><b>{judul}</b><button type="button" className="btn ghost sm auto" onClick={tutupSheet} aria-label="Tutup"><Ikon n="x" />Tutup</button></div>;
+  return <div className="fins-bar"><b>{judul}</b><span className="fins-bar-aksi">{kanan}<button type="button" className="btn ghost sm auto" onClick={tutupSheet} aria-label="Tutup"><Ikon n="x" />Tutup</button></span></div>;
 }
 
 function Detail({ id, segarkan }: { id: number; segarkan: () => void }) {
@@ -118,7 +122,7 @@ function Detail({ id, segarkan }: { id: number; segarkan: () => void }) {
   const lamp = (j: string) => d.lampiran.filter((x) => x.jenis === j);
   const salin = (t: string) => navigator.clipboard.writeText(t).then(() => toast('Disalin: ' + t));
   return (<div className="fins-det">
-    <BilahTutup judul={d.nomor || 'Detail pengajuan'} />
+    <BilahTutup judul={d.nomor || 'Detail pengajuan'} kanan={<TombolHapus jenis="dana" id={d.id} nomor={d.nomor} selesai={() => { segarkan(); tutupSheet(); }} />} />
     <div className="fins-det-kepala">
       <div style={{ minWidth: 0 }}><div className="tiny muted">{d.nomor} · masuk {tglJam(d.diterima)}</div>
         <h3 style={{ margin: '2px 0' }}>{d.kebutuhan}</h3>

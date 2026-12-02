@@ -177,3 +177,9 @@ circle.lap-titik{stroke:var(--surface);stroke-width:2}circle.lap-s1{fill:var(--v
 .lap-cetak .lap-legenda{margin:2px 0}
 .lap-c-daftar{margin-top:6px}
 .lap-c-kaki{margin-top:14px;padding-top:6px;border-top:1px solid var(--line);font-size:9.5px;color:var(--muted);text-align:right}
+/* hapus pengajuan (Super Admin) & aksi di bilah detail */
+.fins-bar-aksi{display:inline-flex;align-items:center;gap:8px;margin-left:auto}
+.fins-hapus{border:0;background:transparent;color:var(--muted);width:32px;height:32px;border-radius:9px;display:grid;place-items:center;cursor:pointer}
+.fins-hapus:hover{background:var(--danger-soft);color:var(--danger)}.fins-hapus .ik{width:16px;height:16px}
+.btn.fins-hapus-btn{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
+.btn.fins-hapus-btn:hover{background:var(--danger-soft)}
