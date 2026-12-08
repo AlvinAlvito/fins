@@ -3,7 +3,7 @@
 
 /* tabel yang boleh dibaca AI (data keuangan FINS) */
 export const TABEL_AI = [
-  'pengajuan_dana', 'pengajuan_riwayat', 'klaim', 'klaim_riwayat', 'transaksi_kas', 'rekening', 'kategori_biaya', 'mutasi_bank', 'mutasi_batch', 'tagihan',
+  'pengajuan_dana', 'pengajuan_riwayat', 'klaim', 'klaim_riwayat', 'transaksi_kas', 'rekening', 'kategori_biaya', 'mutasi_bank', 'mutasi_batch', 'tagihan', 'kompetisi',
 ];
 /* kolom yang tidak pernah boleh keluar ke AI (rekening & kontak pihak luar, jejak teknis, berkas) */
 export const KOLOM_TERLARANG = [

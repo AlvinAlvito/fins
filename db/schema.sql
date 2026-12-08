@@ -247,6 +247,19 @@ CREATE TABLE IF NOT EXISTS integrasi_outbox (
 -- Pengajuan Refund & Cashback (dari HRIS; konsep sama dengan Pengajuan Dana)
 -- alur: verifikasi Finance → [Direktur bila di atas batas] → transfer / serah tunai + bukti wajib → selesai
 -- =====================================================================
+-- Data kompetisi (dikelola Finance di menu Data Kompetisi); dipakai sebagai pilihan kompetisi di form Refund & Cashback HRIS.
+-- Pengajuan menyimpan NAMA kompetisi (teks), jadi mengubah / menghapus data di sini tidak mengubah pengajuan lama.
+CREATE TABLE IF NOT EXISTS kompetisi (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  nama        VARCHAR(160) NOT NULL,
+  jenis       ENUM('online','offline') NOT NULL DEFAULT 'offline',
+  tanggal     DATE NOT NULL,                         -- tanggal pelaksanaan
+  dibuat_nama VARCHAR(120) NOT NULL DEFAULT '',
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_kompetisi_nama (nama), INDEX (tanggal)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS klaim (
   id               INT AUTO_INCREMENT PRIMARY KEY,
   jenis            ENUM('refund','cashback') NOT NULL,

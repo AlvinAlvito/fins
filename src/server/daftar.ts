@@ -13,5 +13,6 @@ import { aksiKlaim } from './aksi/klaim';
 import { aksiAsisten } from './aksi/asisten';
 import { aksiLaporan } from './aksi/laporan';
 import { aksiBukti } from './aksi/bukti';
+import { aksiKompetisi } from './aksi/kompetisi';
 
-export const AKSI: KumpulanAksi = { ...aksiAkun, ...aksiBeranda, ...aksiPengajuan, ...aksiKas, ...aksiMutasi, ...aksiKlaim, ...aksiAsisten, ...aksiLaporan, ...aksiBukti };
+export const AKSI: KumpulanAksi = { ...aksiAkun, ...aksiBeranda, ...aksiPengajuan, ...aksiKas, ...aksiMutasi, ...aksiKlaim, ...aksiAsisten, ...aksiLaporan, ...aksiBukti, ...aksiKompetisi };

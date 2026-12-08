@@ -14,6 +14,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "bcryptjs": "^3.0.2",
+    "exceljs": "4.4.0",
     "iron-session": "^8.0.4",
     "lucide-react": "^0.544.0",
     "mysql2": "^3.14.1",

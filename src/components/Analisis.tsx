@@ -9,7 +9,7 @@ import { Ikon } from './Ikon';
 import { api } from '@/lib/klien/api';
 import { angka, pad, rupiah, todayStr } from '@/lib/klien/format';
 
-export type JenisLap = 'dana' | 'refund' | 'cashback';
+export type JenisLap = 'dana' | 'refund' | 'cashback' | 'semua';
 type Tren = { kunci: string; label: string; labelPanjang: string; n: number; masuk: number; dicairkan: number };
 type Kelompok = { nama: string; n: number; nominal: number; ekstra?: number };
 type Lap = {
@@ -203,7 +203,7 @@ export function AnalisisPengajuan({ jenis }: { jenis: JenisLap }) {
   return (<section className="card lap">
     <div className="lap-kepala">
       <div style={{ minWidth: 0 }}>
-        <h3><Ikon n="chart-column" />Analisis {L?.nama ?? (jenis === 'dana' ? 'Pengajuan Dana' : jenis === 'refund' ? 'Pengajuan Refund' : 'Pengajuan Cashback')}{memuat && <span className="spin" />}</h3>
+        <h3><Ikon n="chart-column" />Analisis {L?.nama ?? ({ dana: 'Pengajuan Dana', refund: 'Pengajuan Refund', cashback: 'Pengajuan Cashback', semua: 'Semua Pengajuan' } as Record<JenisLap, string>)[jenis]}{memuat && <span className="spin" />}</h3>
         {!tutup && <div className="tiny muted">{L ? L.periode.label : 'Memuat…'} · berdasarkan tanggal pengajuan masuk</div>}
       </div>
       <div className="lap-alat">
@@ -297,14 +297,17 @@ function LaporanCetak({ L }: { L: Lap }) {
 
     <div className="lap-c-daftar">
       <h4>Daftar pengajuan ({angka(d.length)}{L.daftarTerpotong ? '+' : ''})</h4>
-      <table className="lap-c-tbl kecil"><thead><tr><th>No</th><th>Nomor</th><th>Masuk</th><th>Pengaju</th>
-        <th>{L.jenis === 'dana' ? 'Kebutuhan' : L.jenis === 'refund' ? 'Pemohon · kompetisi' : 'Sekolah · kompetisi'}</th><th>Status</th><th className="ang">Nominal</th><th className="ang">Dicairkan</th></tr></thead>
-        <tbody>{d.slice(0, MAKS_CETAK).map((x, k) => <tr key={x.nomor}>
-          <td>{k + 1}</td><td>{x.nomor}</td><td>{tglSingkat(x.masuk)}</td><td>{x.pengaju_nama}<div className="muted">{x.divisi}</div></td>
-          <td>{L.jenis === 'dana' ? <>{x.nama_kebutuhan}{x.kategori && <div className="muted">{x.kategori}</div>}</>
-            : <>{L.jenis === 'refund' ? x.penerima_nama : x.sekolah || x.penerima_nama}<div className="muted">{x.kompetisi}{L.jenis === 'cashback' && x.jumlah_peserta ? ` · ${x.jumlah_peserta} peserta` : ''}</div></>}</td>
-          <td>{x.statusLabel}</td><td className="ang">{rupiah(Number(x.nominal))}</td><td className="ang">{x.cair_nominal == null ? '—' : rupiah(Number(x.cair_nominal))}</td></tr>)}
-          {!d.length && <tr><td colSpan={8} className="muted">Tidak ada pengajuan pada periode ini</td></tr>}</tbody></table>
+      {/* format pembukuan Finance: tanggal · kategori · perihal · jumlah · PIC · status (sama dengan sheet utama Excel) */}
+      <table className="lap-c-tbl kecil lap-c-buku"><colgroup><col style={{ width: '4%' }} /><col style={{ width: '9%' }} /><col style={{ width: '18%' }} /><col style={{ width: '35%' }} />
+        <col style={{ width: '15%' }} /><col style={{ width: '7%' }} /><col style={{ width: '12%' }} /></colgroup>
+        <thead><tr><th>No</th><th>Tanggal</th><th>Kategori</th><th>Perihal</th><th className="ang">Jumlah</th><th>PIC</th><th>Status</th></tr></thead>
+        <tbody>{d.slice(0, MAKS_CETAK).map((x, k) => <tr key={x.jenis + x.nomor}>
+          <td>{k + 1}</td><td>{tglSingkat(x.tanggal)}</td><td className={'lap-c-kat ' + x.jenis}>{x.kategori}<div className="muted">{x.nomor}</div></td>
+          <td>{x.perihal}</td><td className="ang">{rupiah(Number(x.jumlah))}</td><td>{x.pic || '—'}</td><td>{x.statusLabel}</td></tr>)}
+          {!d.length && <tr><td colSpan={7} className="muted">Tidak ada pengajuan pada periode ini</td></tr>}
+          {d.length > 0 && <tr className="lap-c-total"><td colSpan={4}>TOTAL ({angka(Math.min(d.length, MAKS_CETAK))} pengajuan)</td>
+            <td className="ang">{rupiah(d.slice(0, MAKS_CETAK).reduce((a, x) => a + Number(x.jumlah), 0))}</td><td colSpan={2} /></tr>}</tbody></table>
+      <div className="lap-c-cat">Jumlah = nominal dicairkan bila sudah cair, selain itu nominal yang diajukan.</div>
       {d.length > MAKS_CETAK && <div className="lap-c-cat">Ditampilkan {MAKS_CETAK} pengajuan pertama dari {angka(d.length)}{L.daftarTerpotong ? '+' : ''}. Daftar lengkap ada di ekspor Excel.</div>}
     </div>
     <div className="lap-c-kaki">FINS · Yayasan Pendidikan POSI · {pad(Number(w[2]))}/{w[1]}/{w[0]}</div>

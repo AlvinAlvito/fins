@@ -6,10 +6,11 @@ import { Ikon } from '@/components/Ikon';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek } from '@/lib/klien/format';
 import { WARNA_STATUS } from '@/lib/klien/fins';
+import { AnalisisPengajuan } from '@/components/Analisis';
 
 type Data = { status: Record<string, { n: number; total: number }>; label: Record<string, string>; bulanIni: { keluar: number; masuk: number; cair: number };
   rekening: { id: number; nama: string; jenis: string; nomor: string; saldo: number; saldoBank: number | null; mutasiBaru: number }[];
-  divisi: { divisi: string; n: number; cair: number }[]; terbaru: { id: number; nomor: string; pengaju: string; divisi: string; kebutuhan: string; total: number; status: string; statusLabel: string; waktu: string }[];
+  divisi: { divisi: string; n: number; cair: number }[]; terbaru: { id: number; jenis: 'dana' | 'refund' | 'cashback'; nomor: string; pengaju: string; divisi: string; kebutuhan: string; total: number; status: string; statusLabel: string; waktu: string }[];
   lpjTelat: number; mutasiBaru: number };
 
 export default function Beranda() {
@@ -21,7 +22,8 @@ export default function Beranda() {
   const maksDiv = Math.max(1, ...d.divisi.map((x) => x.cair));
   return (<>
     <div className="card fins-sapa"><div><h3 style={{ margin: 0 }}>Halo, {me?.nama.split(' ')[0]}</h3>
-      <div className="tiny muted">Ringkasan pengajuan dana, kas & bank. Pengajuan masuk dari menu Pengajuan Dana di HRIS setelah disetujui atasan.</div></div></div>
+      <div className="tiny muted">Ringkasan Pengajuan Dana, Refund, Cashback, kas &amp; bank. Pengajuan masuk dari HRIS dan langsung diproses Finance.</div></div></div>
+    <AnalisisPengajuan jenis="semua" />
     <div className="statgrid fins-stat">
       {([['clipboard-list', 'Menunggu verifikasi', n('verifikasi'), t('verifikasi'), 'verifikasi'], ['badge-check', 'Menunggu Direktur', n('direktur'), t('direktur'), 'direktur'],
         ['hand-coins', 'Siap dicairkan', n('pencairan'), t('pencairan'), 'pencairan'], ['file-text', 'LPJ perlu ditinjau', n('lpj_review'), t('lpj_review'), 'lpj_review'],
@@ -53,8 +55,9 @@ export default function Beranda() {
         </div>
         <div className="card"><h3><Ikon n="history" />Pengajuan terbaru</h3>
           {!d.terbaru.length ? <div className="empty">Belum ada pengajuan.</div> : d.terbaru.map((p) => (
-            <Link key={p.id} href={'/pengajuan?id=' + p.id} className="kv" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <span style={{ minWidth: 0 }}><b>{p.kebutuhan}</b><div className="tiny muted">{p.nomor} · {p.pengaju} · {p.divisi} · {tglPendek(p.waktu)}</div></span>
+            <Link key={p.jenis + p.id} href={(p.jenis === 'dana' ? '/pengajuan' : '/' + p.jenis) + '?id=' + p.id} className="kv" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <span style={{ minWidth: 0 }}><b>{p.kebutuhan}</b><div className="tiny muted"><span className={'badge ' + (p.jenis === 'dana' ? 'b-blue' : p.jenis === 'refund' ? 'b-amber' : 'b-green')} style={{ marginRight: 6 }}>
+                {p.jenis === 'dana' ? 'Dana' : p.jenis === 'refund' ? 'Refund' : 'Cashback'}</span>{p.nomor} · {p.pengaju} · {tglPendek(p.waktu)}</div></span>
               <span style={{ textAlign: 'right' }}><b>{rupiah(p.total)}</b><div><span className={'badge ' + (WARNA_STATUS[p.status] ?? '')}>{p.statusLabel}</span></div></span></Link>))}
         </div>
       </div>

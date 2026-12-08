@@ -3,6 +3,7 @@ import { q, q1 } from '@/lib/db';
 import { need } from '@/lib/aturan';
 import { saldoRekening } from './kas';
 import { LABEL_STATUS, type Status } from './pengajuan';
+import { LABEL_KLAIM } from './klaim';
 import type { KumpulanAksi } from '../daftar';
 
 const uang = (n: unknown) => Math.round(Number(n ?? 0) * 100) / 100;
@@ -15,7 +16,11 @@ export const aksiBeranda: KumpulanAksi = {
       COALESCE(SUM(IF(sumber='pencairan', nominal, 0)),0) cair FROM transaksi_kas WHERE batal=0 AND tanggal >= DATE_FORMAT(CURDATE(),'%Y-%m-01')`);
     const divisi = await q(`SELECT divisi, COUNT(*) n, COALESCE(SUM(cair_nominal),0) cair FROM pengajuan_dana WHERE cair_tanggal >= DATE_FORMAT(CURDATE(),'%Y-01-01') AND divisi<>''
       GROUP BY divisi ORDER BY cair DESC LIMIT 10`);
-    const terbaru = await q("SELECT id, nomor, pengaju_nama, divisi, nama_kebutuhan, total, status, diterima_at FROM pengajuan_dana ORDER BY id DESC LIMIT 8");
+    // pengajuan terbaru dari ketiga jenis (dana, refund, cashback)
+    const terbaru = await q(`SELECT * FROM (
+        SELECT 'dana' jenis, id, nomor, pengaju_nama, divisi, nama_kebutuhan judul, total nominal, status, COALESCE(diterima_at, created_at) waktu FROM pengajuan_dana
+        UNION ALL SELECT jenis, id, nomor, pengaju_nama, divisi, IF(jenis='cashback' AND sekolah<>'', sekolah, penerima_nama), nominal, status, COALESCE(diterima_at, created_at) FROM klaim
+      ) x ORDER BY waktu DESC, id DESC LIMIT 8`);
     const lpjTelat = await q1(`SELECT COUNT(*) n FROM pengajuan_dana WHERE status='lpj' AND cair_tanggal < DATE_SUB(CURDATE(), INTERVAL (SELECT CAST(v AS UNSIGNED) FROM settings WHERE k='lpj_hari') DAY)`);
     const mutasiBaru = await q1("SELECT COUNT(*) n FROM mutasi_bank WHERE status='baru'");
     return {
@@ -23,7 +28,8 @@ export const aksiBeranda: KumpulanAksi = {
       bulanIni: { keluar: uang(bulan?.keluar), masuk: uang(bulan?.masuk), cair: uang(bulan?.cair) },
       rekening: (await saldoRekening()).filter((r) => r.aktif).map((r) => ({ id: r.id, nama: r.nama, jenis: r.jenis, nomor: r.nomor, saldo: uang(r.saldo), saldoBank: r.saldo_bank == null ? null : uang(r.saldo_bank), mutasiBaru: Number(r.mutasi_baru) })),
       divisi: divisi.map((d) => ({ divisi: d.divisi, n: Number(d.n), cair: uang(d.cair) })),
-      terbaru: terbaru.map((p) => ({ id: p.id, nomor: p.nomor, pengaju: p.pengaju_nama, divisi: p.divisi, kebutuhan: p.nama_kebutuhan, total: uang(p.total), status: p.status as Status, statusLabel: LABEL_STATUS[p.status as Status], waktu: p.diterima_at })),
+      terbaru: terbaru.map((p) => ({ id: p.id, jenis: p.jenis, nomor: p.nomor, pengaju: p.pengaju_nama, divisi: p.divisi, kebutuhan: p.judul, total: uang(p.nominal), status: p.status,
+        statusLabel: (p.jenis === 'dana' ? LABEL_STATUS[p.status as Status] : LABEL_KLAIM[p.status]) ?? p.status, waktu: p.waktu })),
       lpjTelat: Number(lpjTelat?.n ?? 0), mutasiBaru: Number(mutasiBaru?.n ?? 0),
     };
   },

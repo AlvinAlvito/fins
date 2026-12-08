@@ -4,6 +4,7 @@ import { jalankanDalamKonteks } from '@/lib/konteks';
 import { verifikasi } from '@/lib/integrasi';
 import { batalDariHris, terimaLpj, terimaPengajuan } from '@/server/aksi/pengajuan';
 import { batalKlaimDariHris, terimaKlaim } from '@/server/aksi/klaim';
+import { daftarKompetisi } from '@/server/aksi/kompetisi';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,8 @@ const PENANGAN: Record<string, (d: Record<string, any>) => Promise<unknown>> = {
   'pengajuan.batal': batalDariHris,
   'klaim.kirim': terimaKlaim,
   'klaim.batal': batalKlaimDariHris,
+  // pilihan kompetisi untuk form Refund & Cashback di HRIS (tanpa kolom internal)
+  'kompetisi.daftar': async () => (await daftarKompetisi()).map(({ nama, jenis, tanggal }) => ({ nama, jenis, tanggal })),
   'ping': async () => ({ pong: true }),
 };
 

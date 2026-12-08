@@ -160,14 +160,14 @@ circle.lap-titik{stroke:var(--surface);stroke-width:2}circle.lap-s1{fill:var(--v
 .lap-c-tgl{font-size:10.5px;color:var(--muted);text-align:right;line-height:1.45}
 .lap-cetak h4{font-size:13px;margin:14px 0 6px;color:#0e2a55}
 .lap-cetak table.lap-c-tbl{width:100%;min-width:0;border-collapse:collapse;font-size:10.5px;background:#fff}
-.lap-cetak .lap-c-tbl th,.lap-cetak .lap-cetak .lap-c-tbl td{white-space:normal;position:static}
+.lap-cetak .lap-c-tbl th,.lap-cetak .lap-c-tbl td{white-space:normal;position:static}
 .lap-cetak .lap-c-tbl th{background:#eaf1f9;color:#0e2a55;font-weight:700;text-align:left;padding:5px 7px;border-bottom:1px solid var(--line-2)}
 .lap-c-tbl td{padding:4px 7px;border-bottom:1px solid var(--line);vertical-align:top}
 .lap-cetak .lap-c-tbl.kecil{font-size:9px}
 .lap-cetak .lap-c-tbl.kecil th,.lap-cetak .lap-c-tbl.kecil td{padding:4px 5px}
 .lap-cetak .lap-c-tbl th{font-size:9px;letter-spacing:.03em}
 .lap-cetak .lap-c-tbl .ang{text-align:right;white-space:nowrap}
-.lap-cetak .lap-c-tbl.kecil td:nth-child(2){word-break:break-all}.lap-c-tbl.kecil td div{font-size:9px}
+.lap-c-tbl.kecil td div{font-size:9px}
 .lap-c-tbl tr{break-inside:avoid}
 .lap-c-tbl thead{display:table-header-group}
 .lap-c-cat{margin-top:6px;font-size:10.5px;color:var(--ink-2)}
@@ -183,3 +183,13 @@ circle.lap-titik{stroke:var(--surface);stroke-width:2}circle.lap-s1{fill:var(--v
 .fins-hapus:hover{background:var(--danger-soft);color:var(--danger)}.fins-hapus .ik{width:16px;height:16px}
 .btn.fins-hapus-btn{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
 .btn.fins-hapus-btn:hover{background:var(--danger-soft)}
+/* PDF: warna kategori per jenis & baris total */
+.lap-cetak .lap-c-kat{font-weight:700}
+.lap-cetak .lap-c-kat.dana{background:#ddebf7;color:#1f4e79}
+.lap-cetak .lap-c-kat.refund{background:#fce4d6;color:#9c4a12}
+.lap-cetak .lap-c-kat.cashback{background:#e2efda;color:#375623}
+.lap-cetak .lap-c-daftar .lap-c-tbl thead th{background:#e3262b;color:#fff;border-bottom:0}
+.lap-cetak .lap-c-total td{font-weight:800;background:#fff2cc;border-top:2px solid #b9c9de}
+.lap-cetak table.lap-c-buku{table-layout:fixed}
+.lap-cetak .lap-c-buku td{overflow-wrap:anywhere;word-break:normal}
+.lap-cetak .lap-c-buku td.ang{white-space:nowrap;overflow-wrap:normal}

@@ -16,6 +16,7 @@ export const NAV: ItemNav[] = [
   { k: 'pd', href: '/pengajuan', t: 'Pengajuan Dana', ic: 'hand-coins', g: 'Pengajuan', s: () => true, cnt: 'pengajuan' },
   { k: 'refund', href: '/refund', t: 'Pengajuan Refund', ic: 'undo-2', g: 'Pengajuan', s: () => true, cnt: 'refund' },
   { k: 'cashback', href: '/cashback', t: 'Pengajuan Cashback', ic: 'banknote', g: 'Pengajuan', s: () => true, cnt: 'cashback' },
+  { k: 'kompetisi', href: '/kompetisi', t: 'Data Kompetisi', ic: 'trophy', g: 'Pengajuan', s: () => true },
   { k: 'kas', href: '/kas', t: 'Kas & Bank', ic: 'wallet', g: 'Keuangan', s: () => true },
   { k: 'mutasi', href: '/mutasi', t: 'Mutasi Bank', ic: 'landmark', g: 'Keuangan', s: () => true, cnt: 'mutasi' },
   { k: 'tagihan', href: '/tagihan', t: 'Tagihan Masuk', ic: 'receipt', g: 'Keuangan', s: () => true },
@@ -24,7 +25,7 @@ export const NAV: ItemNav[] = [
 /* kata kunci tambahan agar menu mudah dicari dengan istilah sehari-hari */
 const KATA_MENU: Record<string, string> = {
   beranda: 'ringkasan dashboard', ai: 'asisten tanya chat analisis', pd: 'dana pencairan lpj verifikasi anggaran', refund: 'pengembalian uang peserta pemohon',
-  cashback: 'sekolah guru potongan peserta kompetisi', kas: 'saldo rekening transaksi kas kecil', mutasi: 'bank mandiri rekening koran cocokkan csv',
+  cashback: 'sekolah guru potongan peserta kompetisi', kompetisi: 'lomba olimpiade event online offline jadwal pelaksanaan', kas: 'saldo rekening transaksi kas kecil', mutasi: 'bank mandiri rekening koran cocokkan csv',
   tagihan: 'pembayaran pendaftaran piutang masuk', set: 'setting pengguna kategori batas direktur log',
 };
 const normal = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
