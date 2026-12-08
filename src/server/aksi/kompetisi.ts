@@ -8,11 +8,26 @@ import { POLA_TGL } from '@/lib/waktu';
 import type { KumpulanAksi } from '../daftar';
 
 const tgl = (v: unknown) => (v ? String(v instanceof Date ? v.toISOString() : v).slice(0, 10) : '');
-const bentuk = (r: Baris) => ({ id: Number(r.id), nama: String(r.nama), jenis: r.jenis as 'online' | 'offline', tanggal: tgl(r.tanggal), dipakai: Number(r.dipakai ?? 0) });
+const bentuk = (r: Baris) => ({ id: Number(r.id), nama: String(r.nama), jenis: r.jenis as 'online' | 'offline', tanggal: tgl(r.tanggal), dipakai: Number(r.dipakai ?? 0), dibuatOleh: String(r.dibuat_nama ?? '') });
 
 /* daftar terurut dari pelaksanaan terbaru; dipakai juga oleh integrasi HRIS */
 export async function daftarKompetisi() {
   return (await q(`SELECT k.*, (SELECT COUNT(*) FROM klaim c WHERE c.kompetisi=k.nama) dipakai FROM kompetisi k ORDER BY k.tanggal DESC, k.id DESC`)).map(bentuk);
+}
+
+/* karyawan menambah kompetisi dari form Refund / Cashback HRIS (integrasi "kompetisi.tambah").
+   Nama yang sudah ada (tanpa beda huruf besar/kecil) tidak digandakan: kompetisi lama itu yang dipakai. */
+export async function tambahKompetisiDariHris(d: Record<string, any>) {
+  const nama = String(d.nama ?? '').replace(/\s+/g, ' ').trim().slice(0, 160), jenis = String(d.jenis ?? ''), tanggal = String(d.tanggal ?? '');
+  const oleh = String(d.oleh ?? '').trim().slice(0, 100);
+  if (nama.length < 3) gagal('Tulis nama kompetisi');
+  if (jenis !== 'online' && jenis !== 'offline') gagal('Pilih jenis: online atau offline');
+  if (!POLA_TGL.test(tanggal)) gagal('Isi tanggal pelaksanaan');
+  const ada = await q1('SELECT * FROM kompetisi WHERE LOWER(nama)=LOWER(?)', [nama]);
+  if (ada) return { nama: String(ada.nama), jenis: ada.jenis, tanggal: tgl(ada.tanggal), sudahAda: true };
+  const r = await exec('INSERT INTO kompetisi (nama, jenis, tanggal, dibuat_nama) VALUES (?,?,?,?)', [nama, jenis, tanggal, `${oleh || 'Karyawan'} (HRIS)`.slice(0, 120)]);
+  await logAksi(null, 'tambah_kompetisi', 'kompetisi', r.insertId, `${nama} (${jenis}, ${tanggal}) ditambahkan ${oleh || 'karyawan'} lewat HRIS`);
+  return { nama, jenis, tanggal, sudahAda: false };
 }
 
 export const aksiKompetisi: KumpulanAksi = {

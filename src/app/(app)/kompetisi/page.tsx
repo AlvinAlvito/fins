@@ -6,7 +6,7 @@ import { Ikon } from '@/components/Ikon';
 import { api } from '@/lib/klien/api';
 import { tglPendek, todayStr } from '@/lib/klien/format';
 
-type Kompetisi = { id: number; nama: string; jenis: 'online' | 'offline'; tanggal: string; dipakai: number };
+type Kompetisi = { id: number; nama: string; jenis: 'online' | 'offline'; tanggal: string; dipakai: number; dibuatOleh: string };
 
 export default function DataKompetisi() {
   const { galat, bukaSheet } = useAplikasi();
@@ -23,7 +23,7 @@ export default function DataKompetisi() {
         <h3 style={{ margin: 0 }}><Ikon n="trophy" />Data Kompetisi</h3>
         {d?.bolehKelola && <button type="button" className="btn sm auto" onClick={() => buka()}><Ikon n="plus" />Tambah kompetisi</button>}
       </div>
-      <div className="tiny muted" style={{ margin: '6px 0 12px' }}>Daftar ini muncul sebagai pilihan <b>kompetisi</b> di form Pengajuan Refund &amp; Cashback di HRIS, urut dari pelaksanaan terbaru.</div>
+      <div className="tiny muted" style={{ margin: '6px 0 12px' }}>Daftar ini muncul sebagai pilihan <b>kompetisi</b> di form Pengajuan Refund &amp; Cashback di HRIS, urut dari pelaksanaan terbaru. Karyawan juga bisa menambah kompetisi baru dari HRIS (ditandai &quot;ditambahkan … (HRIS)&quot;); periksa &amp; rapikan bila perlu.</div>
       <div className="fins-filter fins-filter-pd">
         <div className="fins-cari"><Ikon n="search" /><input placeholder="Cari nama kompetisi…" value={cari} onChange={(e) => setCari(e.target.value)} />
           {cari && <button type="button" onClick={() => setCari('')} aria-label="Hapus pencarian"><Ikon n="x" /></button>}</div>
@@ -34,7 +34,7 @@ export default function DataKompetisi() {
         : <div className="tblwrap"><table><thead><tr><th>Nama kompetisi</th><th>Jenis</th><th>Tanggal pelaksanaan</th><th style={{ textAlign: 'right' }}>Dipakai</th>{d.bolehKelola && <th />}</tr></thead><tbody>
           {tampil.map((k) => (
             <tr key={k.id}>
-              <td><b>{k.nama}</b></td>
+              <td><b>{k.nama}</b>{/\(HRIS\)$/.test(k.dibuatOleh) && <div className="tiny muted">ditambahkan {k.dibuatOleh}</div>}</td>
               <td><span className={'badge ' + (k.jenis === 'online' ? 'b-blue' : 'b-purple')}>{k.jenis === 'online' ? 'Online' : 'Offline'}</span></td>
               <td>{tglPendek(k.tanggal)}{k.tanggal >= kini && <span className="badge b-green" style={{ marginLeft: 6 }}>{k.tanggal === kini ? 'hari ini' : 'akan datang'}</span>}</td>
               <td style={{ textAlign: 'right' }}>{k.dipakai ? `${k.dipakai} pengajuan` : <span className="muted">—</span>}</td>
