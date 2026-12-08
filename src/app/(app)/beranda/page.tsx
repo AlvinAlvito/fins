@@ -11,26 +11,27 @@ import { AnalisisPengajuan } from '@/components/Analisis';
 type Data = { status: Record<string, { n: number; total: number }>; label: Record<string, string>; bulanIni: { keluar: number; masuk: number; cair: number };
   rekening: { id: number; nama: string; jenis: string; nomor: string; saldo: number; saldoBank: number | null; mutasiBaru: number }[];
   divisi: { divisi: string; n: number; cair: number }[]; terbaru: { id: number; jenis: 'dana' | 'refund' | 'cashback'; nomor: string; pengaju: string; divisi: string; kebutuhan: string; total: number; status: string; statusLabel: string; waktu: string }[];
-  lpjTelat: number; mutasiBaru: number };
+  lpjTelat: number; mutasiBaru: number; menunggu: Record<'dana' | 'refund' | 'cashback', { n: number; total: number; rinci: Record<string, number> }> };
 
 export default function Beranda() {
   const { me, galat } = useAplikasi();
   const [d, setD] = useState<Data | null>(null);
   useEffect(() => { api<Data>('beranda', {}, true).then(setD).catch(galat); }, [galat]);
   if (!d) return <div className="card"><div className="skel" style={{ height: 260 }} /></div>;
-  const n = (k: string) => d.status[k]?.n ?? 0, t = (k: string) => d.status[k]?.total ?? 0;
   const maksDiv = Math.max(1, ...d.divisi.map((x) => x.cair));
+  // urutan tahap untuk rincian kecil di kartu
+  const TAHAP: [string, string][] = [['verifikasi', 'verifikasi'], ['direktur', 'direktur'], ['pencairan', 'siap transfer'], ['revisi', 'revisi'], ['lpj_review', 'tinjau LPJ'], ['lpj', 'menunggu LPJ']];
+  const KARTU: [keyof Data['menunggu'], string, string, string][] = [['dana', 'Menunggu Pengajuan Dana', 'hand-coins', '/pengajuan'], ['refund', 'Menunggu Refund', 'undo-2', '/refund'], ['cashback', 'Menunggu Cashback', 'banknote', '/cashback']];
   return (<>
+    <div className="statgrid fins-stat fins-stat3">
+      {KARTU.map(([j, judul, ic, href]) => { const m = d.menunggu[j]; const rinci = TAHAP.filter(([k]) => m.rinci[k]).map(([k, t]) => `${m.rinci[k]} ${t}`);
+        return (<Link key={j} href={href} className="stat" style={{ textDecoration: 'none' }}>
+          <span className="si"><Ikon n={ic} /></span><div className="k">{judul}</div><div className="v">{m.n}</div>
+          <div className="tiny muted">{rupiah(m.total)}{rinci.length > 0 && <> · {rinci.join(' · ')}</>}</div></Link>); })}
+    </div>
     <div className="card fins-sapa"><div><h3 style={{ margin: 0 }}>Halo, {me?.nama.split(' ')[0]}</h3>
       <div className="tiny muted">Ringkasan Pengajuan Dana, Refund, Cashback, kas &amp; bank. Pengajuan masuk dari HRIS dan langsung diproses Finance.</div></div></div>
     <AnalisisPengajuan jenis="semua" />
-    <div className="statgrid fins-stat">
-      {([['clipboard-list', 'Menunggu verifikasi', n('verifikasi'), t('verifikasi'), 'verifikasi'], ['badge-check', 'Menunggu Direktur', n('direktur'), t('direktur'), 'direktur'],
-        ['hand-coins', 'Siap dicairkan', n('pencairan'), t('pencairan'), 'pencairan'], ['file-text', 'LPJ perlu ditinjau', n('lpj_review'), t('lpj_review'), 'lpj_review'],
-        ['hourglass', 'Menunggu LPJ', n('lpj'), t('lpj'), 'lpj']] as [string, string, number, number, string][]).map(([ic, k, v, tot, st]) => (
-        <Link key={k} href={'/pengajuan?status=' + st} className="stat" style={{ textDecoration: 'none' }}>
-          <span className="si"><Ikon n={ic} /></span><div className="k">{k}</div><div className="v">{v}</div><div className="tiny muted">{rupiah(tot)}</div></Link>))}
-    </div>
     {(d.lpjTelat > 0 || d.mutasiBaru > 0) && <div className="warn" style={{ margin: '0 0 12px' }}>
       {d.lpjTelat > 0 && <div><Ikon n="clock-alert" /> <b>{d.lpjTelat}</b> pengajuan belum membuat LPJ melewati batas waktu. <Link href="/pengajuan?status=lpj">Lihat</Link></div>}
       {d.mutasiBaru > 0 && <div><Ikon n="landmark" /> <b>{d.mutasiBaru}</b> mutasi bank belum dicocokkan. <Link href="/mutasi?status=baru">Tinjau</Link></div>}</div>}
@@ -43,7 +44,7 @@ export default function Beranda() {
               <span style={{ textAlign: 'right' }}><b>{rupiah(r.saldo)}</b>{r.saldoBank != null && Math.abs(r.saldoBank - r.saldo) >= 1 && <div className="tiny muted">saldo bank {rupiah(r.saldoBank)}</div>}</span></div>)}
         </div>
         <div className="card"><h3><Ikon n="calendar" />Bulan ini</h3>
-          <div className="kv"><span>Dana dicairkan</span><b>{rupiah(d.bulanIni.cair)}</b></div>
+          <div className="kv"><span>Dicairkan (dana, refund, cashback)</span><b>{rupiah(d.bulanIni.cair)}</b></div>
           <div className="kv"><span>Total uang keluar</span><b>{rupiah(d.bulanIni.keluar)}</b></div>
           <div className="kv"><span>Total uang masuk</span><b>{rupiah(d.bulanIni.masuk)}</b></div>
         </div>
