@@ -7,6 +7,7 @@ import { exec, q, q1, sisipkan, transaksi, type Baris } from '@/lib/db';
 import { gagal, i, s } from '@/lib/http';
 import { bisaKelola, logAksi, need, type User } from '@/lib/aturan';
 import { bacaBerkas, dariDataUrl, namaBerkasAman, simpanBerkas, sidikBerkas } from '@/lib/berkas';
+import { buangBerkas } from '@/lib/buangBerkas';
 import { antrekan } from '@/lib/integrasi';
 import { setgAngka } from '@/lib/pengaturan';
 import { POLA_TGL, tglWIB } from '@/lib/waktu';
@@ -96,7 +97,8 @@ export async function terimaPengajuan(d: Record<string, any>) {
     atasan_nama: String(d.atasan?.nama ?? '').slice(0, 160), atasan_at: d.atasan?.waktu || null, atasan_catatan: String(d.atasan?.catatan ?? '').slice(0, 500),
     perlu_direktur: batas > 0 && total > batas ? 1 : 0,
   };
-  return transaksi(async () => {
+  const dibuang: string[] = [];
+  const hasil = await transaksi(async () => {
     const lama = await q1('SELECT * FROM pengajuan_dana WHERE hris_id=? FOR UPDATE', [hrisId]);
     let id: number;
     if (!lama) {
@@ -109,10 +111,21 @@ export async function terimaPengajuan(d: Record<string, any>) {
       if (lama.status === 'revisi') await catat(id, 'kirim_ulang', 'revisi', 'verifikasi', 'Pengaju mengirim ulang setelah revisi.', data.pengaju_nama);
     }
     await simpanLampiran(id, 'bukti', d.lampiran);
+    // kiriman ulang: bukti yang dihapus pengaju di HRIS ikut dibuang di FINS (HRIS selalu mengirim daftar lengkap)
+    const kiriman = new Set((Array.isArray(d.lampiran) ? d.lampiran : []).slice(0, 15).map((b: Lampiran) => Buffer.from(String(b.data ?? ''), 'base64')).filter((x: Buffer) => x.length).map(sidikBerkas));
+    if (lama && kiriman.size) {
+      const usang = (await q("SELECT id, sidik, path FROM pengajuan_lampiran WHERE pengajuan_id=? AND jenis='bukti'", [id])).filter((x) => !kiriman.has(String(x.sidik)));
+      if (usang.length) {
+        await exec(`DELETE FROM pengajuan_lampiran WHERE id IN (${usang.map(() => '?').join(',')})`, usang.map((x) => x.id));
+        dibuang.push(...usang.map((x) => String(x.path)));
+      }
+    }
     const p = await pdAda(id);
     await kabariHris(id);
     return { id, nomor: p.nomor };
   });
+  if (dibuang.length) await buangBerkas(dibuang);
+  return hasil;
 }
 
 /* LPJ dari pengaju */

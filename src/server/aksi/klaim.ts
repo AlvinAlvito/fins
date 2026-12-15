@@ -5,6 +5,7 @@ import { exec, q, q1, sisipkan, transaksi, type Baris } from '@/lib/db';
 import { gagal, i, s } from '@/lib/http';
 import { bisaKelola, logAksi, need } from '@/lib/aturan';
 import { bacaBerkas, dariDataUrl, namaBerkasAman, simpanBerkas, sidikBerkas } from '@/lib/berkas';
+import { buangBerkas } from '@/lib/buangBerkas';
 import { antrekan } from '@/lib/integrasi';
 import { setgAngka } from '@/lib/pengaturan';
 import { POLA_TGL, tglWIB } from '@/lib/waktu';
@@ -74,7 +75,8 @@ export async function terimaKlaim(d: Record<string, any>) {
     bank_nama: String(d.bank_nama ?? '').slice(0, 60), bank_rekening: String(d.bank_rekening ?? '').slice(0, 40), bank_atas_nama: String(d.bank_atas_nama ?? '').slice(0, 160),
     perlu_direktur: batas > 0 && nominal > batas ? 1 : 0,
   };
-  return transaksi(async () => {
+  const dibuang: string[] = [];
+  const hasil = await transaksi(async () => {
     const lama = await q1('SELECT * FROM klaim WHERE hris_id=? FOR UPDATE', [hrisId]);
     let id: number;
     if (!lama) {
@@ -89,19 +91,31 @@ export async function terimaKlaim(d: Record<string, any>) {
     }
     // duplikat dicek per jenis lampiran (berkas yang sama boleh dipakai sebagai surat ACC dan bukti)
     const ada = new Set((await q("SELECT jenis, sidik FROM klaim_lampiran WHERE klaim_id=? AND jenis IN ('acc','bukti')", [id])).map((x) => x.jenis + '|' + x.sidik));
+    const kiriman = new Set<string>();
     for (const b of (Array.isArray(d.lampiran) ? d.lampiran : []).slice(0, 15)) {
       const buf = Buffer.from(String(b.data ?? ''), 'base64');
       if (!buf.length) continue;
       const sidik = sidikBerkas(buf), jl = b.jenis === 'acc' ? 'acc' : 'bukti';
+      kiriman.add(jl + '|' + sidik);
       if (ada.has(jl + '|' + sidik)) continue;
       const r = await simpanBerkas(buf, jl);
       await sisipkan('klaim_lampiran', { klaim_id: id, jenis: jl, nama: namaBerkasAman(String(b.nama ?? ''), jl + '.' + r.path.split('.').pop()), path: r.path, mime: r.mime, ukuran: r.ukuran, sidik });
       ada.add(jl + '|' + sidik);
     }
+    // kiriman ulang: lampiran yang dihapus pengaju di HRIS ikut dibuang di FINS (HRIS selalu mengirim daftar lengkap)
+    if (lama && kiriman.size) {
+      const usang = (await q("SELECT id, jenis, sidik, path FROM klaim_lampiran WHERE klaim_id=? AND jenis IN ('acc','bukti')", [id])).filter((x) => !kiriman.has(x.jenis + '|' + x.sidik));
+      if (usang.length) {
+        await exec(`DELETE FROM klaim_lampiran WHERE id IN (${usang.map(() => '?').join(',')})`, usang.map((x) => x.id));
+        dibuang.push(...usang.map((x) => String(x.path)));
+      }
+    }
     const p = await klAda(id);
     await kabariHris(id);
     return { id, nomor: p.nomor };
   });
+  if (dibuang.length) await buangBerkas(dibuang);
+  return hasil;
 }
 export async function batalKlaimDariHris(d: Record<string, any>) {
   const p = await q1('SELECT * FROM klaim WHERE hris_id=?', [Number(d.hris_id)]);

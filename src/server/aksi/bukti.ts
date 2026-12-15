@@ -4,11 +4,11 @@
    pd_hapus / kl_hapus : hanya Super Admin. Ikut dihapus: lampiran (beserta berkasnya), riwayat, transaksi kas
                    pencairan (mutasi bank yang sudah dicocokkan dikembalikan ke "baru"), pesan integrasi yang belum terkirim.
                    HRIS diberi tahu agar salinan pengajuannya juga dihapus. Isi lama disimpan di log aktivitas. */
-import { unlink } from 'node:fs/promises';
 import { exec, q, q1, transaksi, type Baris } from '@/lib/db';
 import { gagal, i, s } from '@/lib/http';
 import { logAksi, need } from '@/lib/aturan';
-import { bacaBerkas, jalurAman } from '@/lib/berkas';
+import { bacaBerkas } from '@/lib/berkas';
+import { buangBerkas } from '@/lib/buangBerkas';
 import { antrekan } from '@/lib/integrasi';
 import { POLA_TGL, sekarangSql } from '@/lib/waktu';
 import { buatZip } from '@/lib/zip';
@@ -47,14 +47,6 @@ function saring(jenis: Jenis, m: Record<string, unknown>) {
 }
 
 /* berkas dihapus dari disk hanya bila tidak dipakai lampiran lain */
-async function buangBerkas(paths: string[]) {
-  for (const rel of new Set(paths)) {
-    const r = await q1('SELECT (SELECT COUNT(*) FROM pengajuan_lampiran WHERE path=?) + (SELECT COUNT(*) FROM klaim_lampiran WHERE path=?) n', [rel, rel]);
-    if (Number(r?.n ?? 0) > 0) continue;
-    const abs = jalurAman(rel);
-    if (abs) await unlink(abs).catch(() => {});
-  }
-}
 
 async function hapus(jenis: 'dana' | 'klaim', m: Record<string, unknown>) {
   const u = await need();

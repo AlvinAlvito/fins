@@ -8,7 +8,7 @@ import { TombolHapus, TombolZip } from './AksiPengajuan';
 import { isSuper } from './Aplikasi';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek, todayStr } from '@/lib/klien/format';
-import { angkaDariTeks, bacaBerkas, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
+import { angkaDariTeks, cekLampiran, siapkanLampiran, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
 
 type Jenis = 'refund' | 'cashback';
 type Data = Record<string, any>;
@@ -196,7 +196,7 @@ function Selesaikan({ d, selesai }: { d: Data; selesai: () => void }) {
     if (!bukti.length) { toast(tunai ? 'Unggah foto bukti penyerahan tunai' : 'Unggah gambar bukti transfer', true); return; }
     setKirim(true);
     try {
-      const b = await Promise.all(bukti.map(async (f) => ({ nama: f.name, data: await bacaBerkas(f) })));
+      const b = await Promise.all(bukti.map((f) => siapkanLampiran(f)));
       const r = await api<{ pesan: string }>('kl_selesaikan', { id: d.id, ...v, nominal: angkaDariTeks(v.nominal), bukti: b });
       toast(r.pesan); selesai();
     } catch (e) { galat(e); } finally { setKirim(false); }
@@ -211,9 +211,9 @@ function Selesaikan({ d, selesai }: { d: Data; selesai: () => void }) {
     {!rek.length && <div className="tiny muted">Belum ada rekening. Tambahkan di menu Kas & Bank.</div>}
     <div className="row"><div><label>Tanggal</label><input type="date" value={v.tanggal} max={todayStr()} onChange={(e) => setV({ ...v, tanggal: e.target.value })} /></div>
       <div><label>Nominal</label><input inputMode="numeric" value={Number(angkaDariTeks(v.nominal)).toLocaleString('id-ID')} onChange={(e) => setV({ ...v, nominal: e.target.value })} /></div></div>
-    <label>{tunai ? 'Foto bukti penyerahan *' : 'Bukti transfer *'} <span className="tiny muted">(gambar / PDF, maks. 5 berkas)</span></label>
+    <label>{tunai ? 'Foto bukti penyerahan *' : 'Bukti transfer *'} <span className="tiny muted">(gambar / PDF, maks. 5 berkas; foto dikecilkan otomatis)</span></label>
     <label className="fins-unggah"><Ikon n="upload" /><span>{bukti.length ? `${bukti.length} berkas dipilih — ganti` : 'Pilih gambar bukti'}</span>
-      <input type="file" multiple hidden accept="image/*,application/pdf" onChange={(e) => { setBukti([...(e.target.files ?? [])].slice(0, 5)); e.target.value = ''; }} /></label>
+      <input type="file" multiple hidden accept="image/*,application/pdf" onChange={(e) => { setBukti([...(e.target.files ?? [])].filter((f) => { const g = cekLampiran(f); if (g) { toast(g, true); return false; } return true; }).slice(0, 5)); e.target.value = ''; }} /></label>
     {bukti.length > 0 && <div className="fins-pratinjau">{bukti.map((f, n) => <Pratinjau key={n} f={f} />)}</div>}
     <label>Catatan <span className="tiny muted">(opsional)</span></label><input value={v.catatan} onChange={(e) => setV({ ...v, catatan: e.target.value })} />
     <button className="btn" style={{ marginTop: 12 }} disabled={kirim || !bukti.length} onClick={simpan}>{kirim ? <><span className="spin" /> Menyimpan…</> : <><Ikon n="check" />Simpan bukti · Selesai</>}</button>

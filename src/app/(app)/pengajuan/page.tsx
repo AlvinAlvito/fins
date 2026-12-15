@@ -8,7 +8,7 @@ import { TombolHapus, TombolZip } from '@/components/AksiPengajuan';
 import { isSuper } from '@/components/Aplikasi';
 import { api } from '@/lib/klien/api';
 import { rupiah, tglPendek, todayStr } from '@/lib/klien/format';
-import { angkaDariTeks, bacaBerkas, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
+import { angkaDariTeks, cekLampiran, siapkanLampiran, tglJam, ukuranBerkas, WARNA_STATUS } from '@/lib/klien/fins';
 
 type Ringkas = { id: number; nomor: string; pengaju: string; nik: string; divisi: string; kebutuhan: string; total: number; status: string; statusLabel: string; kategori: string;
   perluDirektur: boolean; cairNominal: number | null; cairTanggal: string | null; lpjTotal: number | null; diterima: string };
@@ -217,7 +217,7 @@ function Pencairan({ d, selesai }: { d: Detail; selesai: () => void }) {
     if (!bukti.length) { toast('Unggah gambar bukti transfer terlebih dahulu', true); return; }
     setKirim(true);
     try {
-      const b = await Promise.all(bukti.map(async (f) => ({ nama: f.name, data: await bacaBerkas(f) })));
+      const b = await Promise.all(bukti.map((f) => siapkanLampiran(f)));
       const r = await api<{ pesan: string }>('pd_cairkan', { id: d.id, ...v, nominal: angkaDariTeks(v.nominal), bukti: b });
       toast(r.pesan); selesai();
     } catch (e) { galat(e); } finally { setKirim(false); }
@@ -231,9 +231,9 @@ function Pencairan({ d, selesai }: { d: Detail; selesai: () => void }) {
     {!rek.length && <div className="tiny muted">Belum ada rekening. Tambahkan di menu Kas & Bank.</div>}
     <div className="row"><div><label>Tanggal transfer</label><input type="date" value={v.tanggal} max={todayStr()} onChange={(e) => setV({ ...v, tanggal: e.target.value })} /></div>
       <div><label>Nominal dicairkan</label><input inputMode="numeric" value={Number(angkaDariTeks(v.nominal)).toLocaleString('id-ID')} onChange={(e) => setV({ ...v, nominal: e.target.value })} /></div></div>
-    <label>Bukti transfer * <span className="tiny muted">(gambar / PDF, maks. 5 berkas)</span></label>
+    <label>Bukti transfer * <span className="tiny muted">(gambar / PDF, maks. 5 berkas; foto dikecilkan otomatis)</span></label>
     <label className="fins-unggah"><Ikon n="upload" /><span>{bukti.length ? `${bukti.length} berkas dipilih — ganti` : 'Pilih gambar bukti transfer'}</span>
-      <input type="file" multiple hidden accept="image/*,application/pdf" onChange={(e) => { setBukti([...(e.target.files ?? [])].slice(0, 5)); e.target.value = ''; }} /></label>
+      <input type="file" multiple hidden accept="image/*,application/pdf" onChange={(e) => { setBukti([...(e.target.files ?? [])].filter((f) => { const g = cekLampiran(f); if (g) { toast(g, true); return false; } return true; }).slice(0, 5)); e.target.value = ''; }} /></label>
     {bukti.length > 0 && <div className="fins-pratinjau">{bukti.map((f, n) => <Pratinjau key={n} f={f} />)}</div>}
     <label className="fins-cek"><input type="checkbox" checked={v.perluLpj} onChange={(e) => setV({ ...v, perluLpj: e.target.checked })} />Minta LPJ (nota realisasi) dari pengaju sebelum selesai</label>
     <label>Catatan <span className="tiny muted">(opsional)</span></label><input value={v.catatan} onChange={(e) => setV({ ...v, catatan: e.target.value })} />
